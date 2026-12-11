@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ontology-mcp",
+  "version": "0.1.0",
+  "description": "Agent skills for the ontology-mcp MCP server: setup, ontology building, and grounded querying.",
+  "author": {
+    "name": "Val Labs",
+    "url": "https://github.com/val-alpha"
+  }
+}

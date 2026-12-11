@@ -1,0 +1,32 @@
+{
+  "name": "ontology-mcp",
+  "description": "Agent skills for the ontology-mcp MCP server: setup, ontology building, and grounded querying.",
+  "owner": {
+    "name": "Val Labs",
+    "url": "https://github.com/val-alpha"
+  },
+  "plugins": [
+    {
+      "name": "ontology-mcp",
+      "source": "./",
+      "description": "Skills that teach an agent to install, build, and query ontology-mcp over MCP.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Val Labs"
+      },
+      "category": "mcp",
+      "tags": [
+        "ontology",
+        "mcp",
+        "text-to-sql",
+        "semantic-layer"
+      ],
+      "strict": false,
+      "skills": [
+        "./skills/ontology-mcp-setup",
+        "./skills/ontology-mcp-build",
+        "./skills/ontology-mcp-ask"
+      ]
+    }
+  ]
+}

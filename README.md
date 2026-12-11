@@ -1,10 +1,19 @@
 # ontology-mcp
 
+[![CI](https://github.com/val-alpha/ontology-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/val-alpha/ontology-mcp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 An MCP server that builds and serves a business ontology over your SQL
 databases: terms, validated joins, and catalog-gated text-to-SQL tools for
 any AI agent.
 
 No API keys, no LLM inside; your connected agent is the brain.
+
+Maintained by **Val Labs**. We work at scientist scale: every result is held
+to technical, academic, and enterprise grade, verified by real execution
+(tests, lint, runnable transcripts), never by claim, and reported with its
+evidence. Documentation follows the same discipline: clean prose, no
+unverified claims.
 
 ## How it works
 
@@ -25,9 +34,9 @@ serves:
 ## Requirements
 
 - Python 3.12+
-- A PostgreSQL database for metadata (terms, attributes, embeddings-free
-  search index)
-- At least one source database to analyze (PostgreSQL in this MVP)
+- A metadata store: PostgreSQL, or a local SQLite file (created automatically)
+- At least one source database to analyze (PostgreSQL or SQLite; both are
+  verified by the end-to-end tests)
 
 ## Configuration
 
@@ -35,9 +44,14 @@ Three environment variables, nothing else:
 
 | Variable | Purpose | Example |
 |---|---|---|
-| `METADATA_DATABASE_URL` | Where the ontology lives | `postgresql://user:pass@localhost:5432/ontology` |
+| `METADATA_DATABASE_URL` | Where the ontology lives: a PostgreSQL URL or a SQLite file URL | `postgresql://user:pass@localhost:5432/ontology` or `sqlite:////var/lib/ontology-mcp/ontology.db` |
 | `SOURCE_DATABASE_URL` | Optional default source database to analyze | `postgresql://user:pass@localhost:5432/appdb` |
 | `SQL_TIMEOUT_SECONDS` | Execution timeout for `run_sql` (default 30) | `30` |
+
+With SQLite, no metadata server is needed at all: the file is created on
+first start. Choose PostgreSQL when you plan to share one ontology across
+several agent processes or to add vector search later; the schema and tool
+surface are identical.
 
 ## Running
 
@@ -78,6 +92,66 @@ Ask phase:
 - `run_sql`: catalog-gated, read-only SQL execution
 - `check_answerable`: how much of a question the ontology covers
 
+## Agent skills
+
+The repository ships agent-facing skills that teach a connected agent the
+workflows above, the same way the tools' descriptions do, in more depth.
+Each skill is a folder with a `SKILL.md` (frontmatter: name, description,
+license, metadata) and reference files a harness can load on demand:
+
+- [`skills/ontology-mcp-setup`](skills/ontology-mcp-setup/SKILL.md):
+  install, configure, connect an MCP client, and troubleshoot startup.
+- [`skills/ontology-mcp-build`](skills/ontology-mcp-build/SKILL.md): build
+  terms, validated joins, metric SQL, and certification, with the full
+  validation rules in its references.
+- [`skills/ontology-mcp-ask`](skills/ontology-mcp-ask/SKILL.md): answer
+  questions through `check_answerable`, `retrieve`, `find_join_path`, and
+  the gated `run_sql`, with every rejection explained.
+
+Point your agent harness at these folders (or copy them into its skill
+directory) and it will know the build and ask workflows without a custom
+system prompt.
+
+### Install in Claude Code
+
+The repository root is a Claude Code plugin marketplace. In Claude Code:
+
+```
+/plugin marketplace add val-alpha/ontology-mcp
+/plugin install ontology-mcp@ontology-mcp
+```
+
+The three skills load as `/ontology-mcp:ontology-mcp-setup`,
+`/ontology-mcp:ontology-mcp-build`, and `/ontology-mcp:ontology-mcp-ask`,
+and Claude can also invoke them on its own when a task matches. To test
+locally before installing: `claude plugin validate .`, then
+`claude plugin marketplace add .`.
+
+### Install in Vibe Code (CLI, VS Code extension, Desktop)
+
+Vibe reads the same Agent Skills format. Two ways:
+
+- **As a plugin** (skills appear as slash commands): clone the repository,
+  then link or copy it into the plugins directory and run `/reload-plugins`:
+
+  ```bash
+  git clone https://github.com/val-alpha/ontology-mcp.git
+  ln -s "$(pwd)/ontology-mcp" ~/.vibe/plugins/ontology-mcp
+  ```
+
+- **As plain skills**: point `skill_paths` at the clone's `skills/` folder
+  in `~/.vibe/config.toml`:
+
+  ```toml
+  skill_paths = ["/path/to/ontology-mcp/skills"]
+  ```
+
+  or copy the three skill folders into `~/.vibe/skills/`.
+
+For other agent harnesses, copy the skill folders into whatever directory
+the harness scans for `SKILL.md` files, or reference them from a system
+prompt; the format follows the open Agent Skills standard.
+
 ## Design
 
 - **Deterministic server**: retrieval is PostgreSQL full-text search over
@@ -94,6 +168,37 @@ Ask phase:
 - **Guidance in results**: tool responses carry factual, situation-specific
   hints (empty-result suggestions, closest-name corrections, build
   progress) so the agent learns the workflow without a system prompt.
+
+## Limitations
+
+The short list; the full reasoning is in
+[Deliberate limitations](docs/architecture.md#deliberate-limitations) and
+[Known limitations](SECURITY.md#known-limitations-by-design-for-the-mvp):
+
+- One source database per server process (`SOURCE_DATABASE_URL`).
+- Retrieval is lexical only: a question worded with none of a term's
+  registered words or synonyms may miss. No embeddings in this version.
+- Source ingest is verified for PostgreSQL and SQLite; other SQLAlchemy
+  dialects may work through the inspector but are unverified.
+- The server validates structure and data, never business meaning; review
+  and `certify` are the only quality mechanism for definitions.
+- `export_ontology` is one-way: there is no import in this release.
+
+## Documentation
+
+- [Quickstart](docs/quickstart.md): from zero to a grounded answer with a
+  disposable demo database.
+- [Architecture](docs/architecture.md): how the server works, the schema,
+  and the gates that keep answers trustworthy.
+- [Tool reference](skills/ontology-mcp-build/references/tool-reference.md):
+  every tool's parameters, refusal conditions, and stored evidence.
+- [Gates and rejections](skills/ontology-mcp-ask/references/gates-and-rejections.md):
+  what each execution gate checks and how to read every rejection.
+- [Changelog](CHANGELOG.md): notable changes per release.
+- [Contributing](CONTRIBUTING.md): ground rules (evidence over claims),
+  setup, and the pull request process.
+- [Security](SECURITY.md): supported versions, private reporting, and the
+  design posture.
 
 ## Acknowledgements
 

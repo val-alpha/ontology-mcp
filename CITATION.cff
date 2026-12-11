@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+title: ontology-mcp
+message: >-
+  If you use this software, cite it using this metadata.
+type: software
+authors:
+  - name: Val Labs
+    website: "https://github.com/val-alpha"
+version: "0.1.0"
+date-released: "2026-12-11"
+license: Apache-2.0
+repository-code: "https://github.com/val-alpha/ontology-mcp"
+keywords:
+  - mcp
+  - ontology
+  - text-to-sql
+  - semantic-layer
+  - ai-agents
+abstract: >-
+  A deterministic MCP server that builds and serves a business ontology
+  over SQL databases: terms, validated joins, and catalog-gated
+  text-to-SQL tools for any connected AI agent. No API keys and no LLM
+  inside; the connected agent performs every judgment call with its own
+  model.
+references:
+  - type: software
+    title: auto-ontology
+    authors:
+      - name: NVIDIA CORPORATION & AFFILIATES
+    year: 2026
+    license: Apache-2.0
+    repository-code: "https://github.com/NVIDIA/auto-ontology"
+    note: >-
+      Independent inspiration for this project: a physical catalog
+      separated from a semantic layer, joins validated against the data,
+      catalog-gated SQL execution, and certified definitions ranked
+      first in retrieval. All code in ontology-mcp is original.
