@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.engine import Engine
 
-from ontology_mcp.config import SETTINGS
+from ontology_mcp.config import get_settings
 
 METADATA = MetaData()
 
@@ -98,8 +98,9 @@ CREATE TABLE IF NOT EXISTS sql_attribute (
 """
 
 
-def now() -> datetime:
-    return datetime.now(UTC)
+def now() -> str:
+    """ISO timestamp as text, portable across PostgreSQL and SQLite."""
+    return datetime.now(UTC).isoformat()
 
 
 def new_id() -> str:
@@ -107,9 +108,14 @@ def new_id() -> str:
 
 
 def metadata_engine() -> Engine:
-    return create_engine(SETTINGS.metadata_database_url, pool_pre_ping=True)
+    url = get_settings().metadata_database_url
+    if url.startswith("sqlite"):
+        return create_engine(url, connect_args={"check_same_thread": False})
+    return create_engine(url, pool_pre_ping=True)
 
 
 def ensure_schema(engine: Engine) -> None:
     with engine.begin() as conn:
-        conn.execute(text(DDL))
+        for statement in DDL.split(";"):
+            if statement.strip():
+                conn.execute(text(statement))

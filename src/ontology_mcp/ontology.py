@@ -372,18 +372,32 @@ def join_path(engine: Engine, from_table: str, to_table: str) -> dict:
     return {"ok": False, "error": f"no validated join path between '{from_table}' and '{to_table}'"}
 
 
-def all_hits(engine: Engine) -> list[Hit]:
-    """Load the searchable ontology surface into memory."""
-    hits: list[Hit] = []
+def _term_table_map(engine: Engine) -> dict[str, list[str]]:
+    """term id -> list of qualified table names it maps to (portable aggregation)."""
+    mapping: dict[str, list[str]] = {}
     for row in _rows(
         engine,
         """
-        SELECT tm.id, tm.name, tm.description, tm.synonyms, tm.certified,
-               COALESCE(string_agg(t.schema_name || '.' || t.name, ', '), '') AS tables
+        SELECT tt.term_id, t.schema_name, t.name
+        FROM table_term tt
+        JOIN catalog_table t ON t.id = tt.table_id
+        """,
+    ):
+        mapping.setdefault(row["term_id"], []).append(
+            f"{row['schema_name']}.{row['name']}"
+        )
+    return mapping
+
+
+def all_hits(engine: Engine) -> list[Hit]:
+    """Load the searchable ontology surface into memory."""
+    hits: list[Hit] = []
+    term_tables = _term_table_map(engine)
+    for row in _rows(
+        engine,
+        """
+        SELECT tm.id, tm.name, tm.description, tm.synonyms, tm.certified
         FROM term tm
-        LEFT JOIN table_term tt ON tt.term_id = tm.id
-        LEFT JOIN catalog_table t ON t.id = tt.table_id
-        GROUP BY tm.id
         """,
     ):
         hits.append(
@@ -394,7 +408,7 @@ def all_hits(engine: Engine) -> list[Hit]:
                 description=row["description"],
                 synonyms=[s.strip() for s in (row["synonyms"] or "").split(",") if s.strip()],
                 certified=row["certified"],
-                payload={"tables": row["tables"]},
+                payload={"tables": ", ".join(term_tables.get(row["id"], []))},
             )
         )
     for row in _rows(
@@ -450,19 +464,18 @@ def all_hits(engine: Engine) -> list[Hit]:
 def export_yaml(engine: Engine) -> str:
     import yaml
 
+    term_tables = _term_table_map(engine)
+    terms = _rows(
+        engine,
+        """
+        SELECT tm.id, tm.name, tm.description, tm.synonyms, tm.certified
+        FROM term tm ORDER BY tm.name
+        """,
+    )
+    for row in terms:
+        row["tables"] = term_tables.get(row["id"], [])
     doc = {
-        "terms": _rows(
-            engine,
-            """
-            SELECT tm.id, tm.name, tm.description, tm.synonyms, tm.certified,
-                   COALESCE(array_agg(t.schema_name || '.' || t.name)
-                     FILTER (WHERE t.id IS NOT NULL), '{}') AS tables
-            FROM term tm
-            LEFT JOIN table_term tt ON tt.term_id = tm.id
-            LEFT JOIN catalog_table t ON t.id = tt.table_id
-            GROUP BY tm.id ORDER BY tm.name
-            """,
-        ),
+        "terms": terms,
         "column_attributes": _rows(
             engine,
             """

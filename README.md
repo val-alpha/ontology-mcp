@@ -25,8 +25,7 @@ serves:
 ## Requirements
 
 - Python 3.12+
-- A PostgreSQL database for metadata (terms, attributes, embeddings-free
-  search index)
+- A metadata store: PostgreSQL, or a local SQLite file (created automatically)
 - At least one source database to analyze (PostgreSQL in this MVP)
 
 ## Configuration
@@ -35,9 +34,14 @@ Three environment variables, nothing else:
 
 | Variable | Purpose | Example |
 |---|---|---|
-| `METADATA_DATABASE_URL` | Where the ontology lives | `postgresql://user:pass@localhost:5432/ontology` |
+| `METADATA_DATABASE_URL` | Where the ontology lives: a PostgreSQL URL or a SQLite file URL | `postgresql://user:pass@localhost:5432/ontology` or `sqlite:////var/lib/ontology-mcp/ontology.db` |
 | `SOURCE_DATABASE_URL` | Optional default source database to analyze | `postgresql://user:pass@localhost:5432/appdb` |
 | `SQL_TIMEOUT_SECONDS` | Execution timeout for `run_sql` (default 30) | `30` |
+
+With SQLite, no metadata server is needed at all: the file is created on
+first start. Choose PostgreSQL when you plan to share one ontology across
+several agent processes or to add vector search later; the schema and tool
+surface are identical.
 
 ## Running
 

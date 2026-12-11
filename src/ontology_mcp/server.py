@@ -14,27 +14,33 @@ from ontology_mcp import ontology
 from ontology_mcp import search as search_mod
 from ontology_mcp import session as session_mod
 from ontology_mcp import source as source_mod
-from ontology_mcp.config import SETTINGS
+from ontology_mcp.config import get_settings
 from ontology_mcp.db import ensure_schema, metadata_engine
 from ontology_mcp.validation import check_sql
 
-metadata: Engine = metadata_engine()
+metadata: Engine | None = None
 _sources: dict[str, source_mod.SourceRef] = {}
-
-BUILD_TOOL_PREFIX = "build:"
-ASK_TOOL_PREFIX = "ask:"
 
 
 def _default_source() -> source_mod.SourceRef | None:
-    if not SETTINGS.source_database_url:
+    if not get_settings().source_database_url:
         return None
-    return _source_for(SETTINGS.source_database_url)
+    return _source_for(get_settings().source_database_url)
 
 
 def _source_for(url: str) -> source_mod.SourceRef:
     if url in _sources:
         return _sources[url]
-    engine = create_engine(url, pool_pre_ping=True, connect_args={"options": "-c statement_timeout=30000"} if url.startswith("postgresql") else {})
+    if url.startswith("postgresql"):
+        engine = create_engine(
+            url,
+            pool_pre_ping=True,
+            connect_args={"options": "-c statement_timeout=30000"},
+        )
+    elif url.startswith("sqlite"):
+        engine = create_engine(url, connect_args={"check_same_thread": False})
+    else:
+        engine = create_engine(url, pool_pre_ping=True)
     dialect = engine.dialect.name
     ref = source_mod.SourceRef(engine=engine, dialect=dialect)
     _sources[url] = ref
@@ -56,12 +62,14 @@ def _connection(engine_ref: source_mod.SourceRef, name: str) -> tuple[str, bool]
     if connection:
         return connection["id"], False
     connection_id = ontology.get_or_create_connection(
-        metadata, name, SETTINGS.source_database_url or "", engine_ref.dialect
+        metadata, name, get_settings().source_database_url or "", engine_ref.dialect
     )
     return connection_id, True
 
 
 def register_tools(mcp) -> None:
+    global metadata
+    metadata = metadata_engine()
     ensure_schema(metadata)
 
     @mcp.tool(
@@ -479,7 +487,7 @@ def register_tools(mcp) -> None:
             limited = f"SELECT * FROM ({limited}) AS _ontology_sub LIMIT 100"
         try:
             with ref.engine.connect().execution_options(
-                statement_timeout=SETTINGS.sql_timeout_seconds * 1000
+                statement_timeout=get_settings().sql_timeout_seconds * 1000
             ) as conn:
                 result = conn.execute(text(limited))
                 keys = list(result.keys())
