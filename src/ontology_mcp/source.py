@@ -5,6 +5,7 @@ All access to the database under analysis happens here, read-only.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from sqlalchemy import text
@@ -12,6 +13,45 @@ from sqlalchemy.engine import Engine
 
 SAMPLE_ROWS = 50
 MAX_SAMPLE_VALUES_PER_COLUMN = 8
+
+# Substrings that mark a driver exception as a connection failure. Those
+# messages carry host, socket, and port details of the source database, so
+# they are projected to the agent as a generic unreachable-database message
+# instead of the raw driver text.
+_CONNECTION_ERROR_MARKERS = (
+    "connection is bad",
+    "connection refused",
+    "connection to server",
+    "could not connect",
+    "no route to host",
+    "server closed the connection",
+    "terminating connection",
+    "ssl connection has been closed",
+)
+
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s\"']+")
+_CREDENTIAL_RE = re.compile(
+    r"(password|passwd|pwd|secret|token|api_key|apikey)\s*[=:]\s*\S+",
+    re.IGNORECASE,
+)
+
+
+def redact_db_error(message: str) -> str:
+    """Strip URLs and credential assignments from a driver error message."""
+    message = _URL_RE.sub("[redacted-url]", message)
+    message = _CREDENTIAL_RE.sub(lambda m: f"{m.group(1)}=[redacted]", message)
+    return message
+
+
+def execution_error_message(exc: Exception) -> str:
+    """Project a source-database error into agent-safe text."""
+    lowered = str(exc).lower()
+    if any(marker in lowered for marker in _CONNECTION_ERROR_MARKERS):
+        return (
+            "the source database is unreachable: the connection failed. "
+            "Check SOURCE_DATABASE_URL and that the database server is running."
+        )
+    return f"{type(exc).__name__}: {redact_db_error(str(exc))}"
 
 
 @dataclass(frozen=True)
@@ -44,8 +84,13 @@ def qualified_sql_name(dialect: str, schema_name: str | None, name: str) -> str:
 
 def sample_table_values(
     engine: Engine, dialect: str, schema_name: str | None, name: str
-) -> dict[str, list[str]]:
-    """Read a few rows and keep the first distinct string values per column."""
+) -> tuple[dict[str, list[str]], str | None]:
+    """Read a few rows and keep the first distinct string values per column.
+
+    Returns the sampled values and, when reading failed (for example because
+    the connecting role may not select the table), a short error note. The
+    caller reports the note instead of swallowing the failure silently.
+    """
     sql_name = qualified_sql_name(dialect, schema_name, name)
     values: dict[str, list[str]] = {}
     try:
@@ -66,9 +111,9 @@ def sample_table_values(
                         rendered = rendered[:57] + "..."
                     if rendered not in seen:
                         seen.append(rendered)
-    except Exception:
-        return {}
-    return {k: v for k, v in values.items() if v}
+    except Exception as exc:
+        return {}, execution_error_message(exc)[:160]
+    return {k: v for k, v in values.items() if v}, None
 
 
 def ingest_catalog(
@@ -85,6 +130,7 @@ def ingest_catalog(
         tables = _inspector_tables(source.engine, source.dialect)
 
     ingested = 0
+    sampling_failures: list[tuple[str, str]] = []
     with metadata.begin() as conn:
         for schema_name, name, row_estimate in tables:
             table_id = new_id()
@@ -105,7 +151,11 @@ def ingest_catalog(
                 {"cid": connection_id, "s": schema_name, "n": name},
             ).fetchone()
             table_id = row[0]
-            samples = sample_table_values(source.engine, source.dialect, schema_name, name)
+            samples, sample_error = sample_table_values(
+                source.engine, source.dialect, schema_name, name
+            )
+            if sample_error:
+                sampling_failures.append((table_key(schema_name, name), sample_error))
             columns = _postgres_columns(source.engine, schema_name, name) if source.is_postgres else (
                 _inspector_columns(source.engine, source.dialect, schema_name, name)
             )
@@ -144,7 +194,7 @@ def ingest_catalog(
     from ontology_mcp.ontology import register_declared_foreign_keys
 
     register_declared_foreign_keys(metadata, connection_id)
-    return {"tables_ingested": ingested}
+    return {"tables_ingested": ingested, "sampling_failures": sampling_failures}
 
 
 def _postgres_tables(engine: Engine) -> list[tuple[str | None, str, int]]:
@@ -315,7 +365,7 @@ def validate_join(
             inner_count = int(conn.execute(text(inner_sql)).scalar() or 0)
             left_count = int(conn.execute(text(left_sql)).scalar() or 0)
     except Exception as exc:
-        return {"ok": False, "error": f"join validation failed: {exc}"}
+        return {"ok": False, "error": f"join validation failed: {execution_error_message(exc)}"}
     ratio = (inner_count / left_count) if left_count else 0.0
     return {
         "ok": True,

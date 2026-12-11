@@ -253,3 +253,53 @@ def test_end_to_end_dummy_world(e2e, capsys):
     show("list_tables", out)
     for table in ("main.invoices", "main.invoicelines", "main.customers"):
         assert table in out
+
+
+def test_list_tables_does_not_ground_tables(e2e):
+    server = e2e
+    from ontology_mcp import session as session_mod
+
+    session_mod._shown.clear()
+    call(server, "connect_database", {"name": "demo"})
+    call(server, "list_tables", {})
+    result = asyncio.run(server.call_tool(
+        "run_sql", {"sql": "SELECT stateprovincename FROM main.stateprovinces"}
+    ))
+    text_out = result.content[0].text
+    assert text_out.startswith("REJECTED"), (
+        "list_tables must not satisfy the grounding gate; the agent must "
+        "describe_table or retrieve first"
+    )
+    call(server, "describe_table", {"table": "stateprovinces"})
+    assert call(server, "run_sql", {
+        "sql": "SELECT stateprovincename FROM main.stateprovinces"
+    }).startswith("Columns:")
+
+
+def test_limit_wrapper_always_applied(e2e):
+    server = e2e
+    call(server, "connect_database", {"name": "demo"})
+    call(server, "describe_table", {"table": "invoicelines"})
+    out = call(server, "run_sql", {
+        "sql": "SELECT extendedprice FROM main.invoicelines "
+               "WHERE extendedprice > 0 AND 'please limit 5 rows' = 'please limit 5 rows' "
+               "ORDER BY extendedprice",
+    })
+    assert "SELECT * FROM (" in out, "the LIMIT 100 wrapper must always wrap"
+
+
+def test_connect_database_reports_sampling_failures(e2e, monkeypatch):
+    server = e2e
+    from ontology_mcp import source as source_mod
+
+    real = source_mod.sample_table_values
+
+    def failing(engine, dialect, schema_name, name):
+        if name == "customers":
+            return {}, "PermissionError: permission denied for table customers"
+        return real(engine, dialect, schema_name, name)
+
+    monkeypatch.setattr(source_mod, "sample_table_values", failing)
+    out = call(server, "connect_database", {"name": "demo"})
+    assert "sampling failed" in out.lower()
+    assert "customers" in out
