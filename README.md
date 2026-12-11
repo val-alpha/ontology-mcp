@@ -1,10 +1,19 @@
 # ontology-mcp
 
+[![CI](https://github.com/val-alpha/ontology-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/val-alpha/ontology-mcp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 An MCP server that builds and serves a business ontology over your SQL
 databases: terms, validated joins, and catalog-gated text-to-SQL tools for
 any AI agent.
 
 No API keys, no LLM inside; your connected agent is the brain.
+
+Maintained by **Val Labs**. We work at scientist scale: every result is held
+to technical, academic, and enterprise grade, verified by real execution
+(tests, lint, runnable transcripts), never by claim, and reported with its
+evidence. Documentation follows the same discipline: clean prose, no
+unverified claims.
 
 ## How it works
 
@@ -98,6 +107,16 @@ Ask phase:
 - **Guidance in results**: tool responses carry factual, situation-specific
   hints (empty-result suggestions, closest-name corrections, build
   progress) so the agent learns the workflow without a system prompt.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): how the server works, the schema,
+  and the gates that keep answers trustworthy.
+- [Changelog](CHANGELOG.md): notable changes per release.
+- [Contributing](CONTRIBUTING.md): ground rules (evidence over claims),
+  setup, and the pull request process.
+- [Security](SECURITY.md): supported versions, private reporting, and the
+  design posture.
 
 ## Acknowledgements
 

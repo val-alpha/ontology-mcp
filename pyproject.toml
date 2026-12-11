@@ -9,7 +9,7 @@ description = "MCP server that builds and serves a business ontology over your S
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
-authors = [{ name = "val-alpha" }]
+authors = [{ name = "Val Labs" }]
 keywords = ["mcp", "ontology", "text-to-sql", "semantic-layer", "ai-agents"]
 classifiers = [
     "Programming Language :: Python :: 3.12",
