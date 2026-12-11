@@ -152,6 +152,22 @@ For other agent harnesses, copy the skill folders into whatever directory
 the harness scans for `SKILL.md` files, or reference them from a system
 prompt; the format follows the open Agent Skills standard.
 
+### Verify the skills with a real agent
+
+`scripts/test_agent_skills.py` drives the tools with a tool-calling LLM
+that sees nothing but the skills: no workflow instructions in the prompt.
+It fails if the agent does not follow the build and ask sequences on its
+own. Run it from a machine with outbound network access; the API key
+comes from the environment only:
+
+```bash
+export AGENT_API_KEY=...   # OpenAI-compatible endpoint, Mistral by default
+python scripts/test_agent_skills.py
+```
+
+The harness uses a disposable demo database by default; pass `--real-db`
+to test against `SOURCE_DATABASE_URL` instead.
+
 ## Design
 
 - **Deterministic server**: retrieval is PostgreSQL full-text search over
