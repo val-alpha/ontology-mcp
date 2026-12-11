@@ -7,6 +7,9 @@ without a system prompt.
 
 from __future__ import annotations
 
+from typing import Annotated
+
+from pydantic import Field
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
@@ -83,7 +86,12 @@ def register_tools(mcp) -> None:
             "then propose foreign keys and metric SQL."
         ),
     )
-    def connect_database(name: str = "default") -> str:
+    def connect_database(
+        name: Annotated[str, Field(
+            description="Label for this source connection, e.g. 'app-db'. Reuse the "
+            "same label to refresh an already-ingested catalog; ontology elements "
+            "are kept.")] = "default",
+    ) -> str:
         """Ingest the source catalog into the ontology metadata store."""
         ref = _require_source()
         connection_id, fresh = _connection(ref, name)
@@ -117,7 +125,10 @@ def register_tools(mcp) -> None:
             "which tables still lack terms."
         ),
     )
-    def list_tables(name: str = "default") -> str:
+    def list_tables(
+        name: Annotated[str, Field(
+            description="Source connection label, as given to connect_database.")] = "default",
+    ) -> str:
         """Catalog overview with per-table term coverage."""
         ref = _require_source()
         connection_id, _ = _connection(ref, name)
@@ -146,7 +157,13 @@ def register_tools(mcp) -> None:
             "table name is ambiguous."
         ),
     )
-    def describe_table(table: str, schema_name: str = "") -> str:
+    def describe_table(
+        table: Annotated[str, Field(
+            description="Table name as shown by list_tables, e.g. 'sales.invoices'.")],
+        schema_name: Annotated[str, Field(
+            description="Optional schema; pass it only when the bare table name is "
+            "ambiguous. Leave empty otherwise.")] = "",
+    ) -> str:
         """Columns, types, keys, samples, and related terms for one table."""
         ref = _require_source()
         connection_id, _ = _connection(ref, "default")
@@ -188,8 +205,20 @@ def register_tools(mcp) -> None:
             "the old one via export review."
         ),
     )
-    def propose_term(name: str, description: str, synonyms: list[str] | None = None,
-                     tables: list[str] | None = None) -> str:
+    def propose_term(
+        name: Annotated[str, Field(
+            description="Business-concept name in Title Case, e.g. 'Invoice Line'; "
+            "must be unique across the ontology.")],
+        description: Annotated[str, Field(
+            description="What the concept means in this business, one to three "
+            "sentences; this is what retrieval matches questions against.")],
+        synonyms: Annotated[list[str] | None, Field(
+            description="Alternative words users might say instead, e.g. "
+            "['bill', 'factur']; fills the gap left by the absence of embeddings.")] = None,
+        tables: Annotated[list[str] | None, Field(
+            description="Catalog tables this concept maps to, e.g. "
+            "['sales.invoicelines'].")] = None,
+    ) -> str:
         """Store a business concept and map it to catalog tables."""
         synonyms = synonyms or []
         tables = tables or []
@@ -231,8 +260,17 @@ def register_tools(mcp) -> None:
             "description is what retrieval matches user questions against."
         ),
     )
-    def propose_column_attribute(term: str, table: str, column: str,
-                                 description: str) -> str:
+    def propose_column_attribute(
+        term: Annotated[str, Field(
+            description="Existing term name, as passed to propose_term.")],
+        table: Annotated[str, Field(
+            description="Table holding the column, e.g. 'sales.invoicelines'.")],
+        column: Annotated[str, Field(
+            description="Exact column name as shown by describe_table.")],
+        description: Annotated[str, Field(
+            description="What the value means in the business, e.g. 'Price times "
+            "quantity for this line, before tax'.")],
+    ) -> str:
         """Store a column description under a term."""
         ref = _require_source()
         connection_id, _ = _connection(ref, "default")
@@ -261,8 +299,20 @@ def register_tools(mcp) -> None:
             "to_table='sales.customers', to_column='id', method='inferred')."
         ),
     )
-    def propose_foreign_key(table: str, column: str, to_table: str, to_column: str,
-                            method: str = "inferred") -> str:
+    def propose_foreign_key(
+        table: Annotated[str, Field(
+            description="Table on the 'many' side, e.g. 'sales.orders'.")],
+        column: Annotated[str, Field(
+            description="Join column on that table, e.g. 'customer_id'.")],
+        to_table: Annotated[str, Field(
+            description="Referenced table, e.g. 'sales.customers'.")],
+        to_column: Annotated[str, Field(
+            description="Referenced column, usually its primary key.")],
+        method: Annotated[str, Field(
+            description="'declared' when the schema already declares the key, "
+            "'inferred' when you deduced it; inferred joins that return no rows "
+            "are refused.")] = "inferred",
+    ) -> str:
         """Propose a join; validated by running it against the source."""
         ref = _require_source()
         connection_id, _ = _connection(ref, "default")
@@ -313,7 +363,18 @@ def register_tools(mcp) -> None:
             "description='Revenue sums the extended price of invoice lines')."
         ),
     )
-    def propose_sql_attribute(term: str, name: str, sql: str, description: str = "") -> str:
+    def propose_sql_attribute(
+        term: Annotated[str, Field(
+            description="Existing term the metric belongs to, e.g. 'Revenue'.")],
+        name: Annotated[str, Field(
+            description="Short metric name, e.g. 'total_revenue'; unique per term.")],
+        sql: Annotated[str, Field(
+            description="One read-only SELECT naming only catalog tables and "
+            "columns, e.g. 'SELECT SUM(il.extendedprice) FROM "
+            "sales.invoicelines il'.")],
+        description: Annotated[str, Field(
+            description="What the metric computes and how it should be used.")] = "",
+    ) -> str:
         """Store reviewed metric SQL under a term."""
         ref = _require_source()
         connection_id, _ = _connection(ref, "default")
@@ -339,7 +400,14 @@ def register_tools(mcp) -> None:
             "created."
         ),
     )
-    def certify(kind: str, ref: str) -> str:
+    def certify(
+        kind: Annotated[str, Field(
+            description="One of 'term', 'column_attribute', 'semantic_fk', "
+            "'sql_attribute'.")],
+        ref: Annotated[str, Field(
+            description="Id returned when the element was created, e.g. the "
+            "'term_id' from propose_term.")],
+    ) -> str:
         """Mark a reviewed element as certified."""
         result = ontology.certify(metadata, kind, ref)
         if not result["ok"]:
@@ -354,7 +422,10 @@ def register_tools(mcp) -> None:
             "largest tables still without terms. Use it to decide what to build next."
         ),
     )
-    def build_status(name: str = "default") -> str:
+    def build_status(
+        name: Annotated[str, Field(
+            description="Source connection label, as given to connect_database.")] = "default",
+    ) -> str:
         """Build progress across the catalog."""
         ref = _require_source()
         connection_id, _ = _connection(ref, name)
@@ -392,7 +463,14 @@ def register_tools(mcp) -> None:
             "which words of the question the ontology does not cover."
         ),
     )
-    def retrieve(query: str, limit: int = 10) -> str:
+    def retrieve(
+        query: Annotated[str, Field(
+            description="The user's business words, not physical column names, "
+            "e.g. 'revenue per region June 2015'.")],
+        limit: Annotated[int, Field(
+            description="Maximum number of results, 10 by default; raise only "
+            "when the first search clearly missed.")] = 10,
+    ) -> str:
         """Search terms, attributes, and metrics; certified results first."""
         hits = ontology.all_hits(metadata)
         ranked = search_mod.retrieve_hits(query, hits, limit=limit)
@@ -436,7 +514,12 @@ def register_tools(mcp) -> None:
             "tables but not how they connect."
         ),
     )
-    def find_join_path(from_table: str, to_table: str) -> str:
+    def find_join_path(
+        from_table: Annotated[str, Field(
+            description="Start table, e.g. 'sales.invoices'.")],
+        to_table: Annotated[str, Field(
+            description="Goal table, e.g. 'application.stateprovinces'.")],
+    ) -> str:
         """Shortest validated join path between two tables."""
         result = ontology.join_path(metadata, from_table, to_table)
         if not result["ok"]:
@@ -464,7 +547,14 @@ def register_tools(mcp) -> None:
             "from retrieve results; on rejection, fix the named issues and retry."
         ),
     )
-    def run_sql(sql: str, final: bool = True) -> str:
+    def run_sql(
+        sql: Annotated[str, Field(
+            description="One read-only SELECT composed only from tables and "
+            "columns shown by retrieve or describe_table in this session.")],
+        final: Annotated[bool, Field(
+            description="True for the query whose result you will present. Keep "
+            "True; exploratory queries also pass through the same gate.")] = True,
+    ) -> str:
         """Catalog-gated, read-only SQL execution."""
         ref = _require_source()
         connection_id, _ = _connection(ref, "default")
@@ -520,7 +610,10 @@ def register_tools(mcp) -> None:
             "not cover the topic instead of guessing."
         ),
     )
-    def check_answerable(question: str) -> str:
+    def check_answerable(
+        question: Annotated[str, Field(
+            description="The user's question verbatim, before any rephrasing.")],
+    ) -> str:
         """How much of a question the ontology covers."""
         hits = ontology.all_hits(metadata)
         report = search_mod.coverage(question, hits)
