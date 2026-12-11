@@ -35,7 +35,8 @@ serves:
 
 - Python 3.12+
 - A metadata store: PostgreSQL, or a local SQLite file (created automatically)
-- At least one source database to analyze (PostgreSQL in this MVP)
+- At least one source database to analyze (PostgreSQL or SQLite; both are
+  verified by the end-to-end tests)
 
 ## Configuration
 
@@ -167,6 +168,21 @@ prompt; the format follows the open Agent Skills standard.
 - **Guidance in results**: tool responses carry factual, situation-specific
   hints (empty-result suggestions, closest-name corrections, build
   progress) so the agent learns the workflow without a system prompt.
+
+## Limitations
+
+The short list; the full reasoning is in
+[Deliberate limitations](docs/architecture.md#deliberate-limitations) and
+[Known limitations](SECURITY.md#known-limitations-by-design-for-the-mvp):
+
+- One source database per server process (`SOURCE_DATABASE_URL`).
+- Retrieval is lexical only: a question worded with none of a term's
+  registered words or synonyms may miss. No embeddings in this version.
+- Source ingest is verified for PostgreSQL and SQLite; other SQLAlchemy
+  dialects may work through the inspector but are unverified.
+- The server validates structure and data, never business meaning; review
+  and `certify` are the only quality mechanism for definitions.
+- `export_ontology` is one-way: there is no import in this release.
 
 ## Documentation
 

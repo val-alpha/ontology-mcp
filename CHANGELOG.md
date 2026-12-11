@@ -44,3 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   synonyms; the schema leaves room for a local embedding layer later.
 - Independently inspired by NVIDIA/auto-ontology (Apache-2.0); all code
   is original.
+
+### Known limitations
+
+- One source database per server process (`SOURCE_DATABASE_URL`).
+- Retrieval is lexical only; no embeddings and no query-history analysis.
+- Source ingest is verified for PostgreSQL and SQLite; other SQLAlchemy
+  dialects are unverified.
+- No import: `export_ontology` is one-way, so moving metadata stores means
+  rebuilding.
+- The server validates structure and data, never business meaning.

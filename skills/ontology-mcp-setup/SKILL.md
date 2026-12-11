@@ -39,8 +39,8 @@ For answering business questions against a built ontology, use
 
 - Python 3.12 or newer.
 - Write access to the metadata store location.
-- At least one source database to analyze. In this MVP the source must be a
-  PostgreSQL database (the metadata store itself may be SQLite).
+- At least one source database to analyze: PostgreSQL or SQLite. Other
+  SQLAlchemy dialects may work but are unverified.
 
 ## Instructions
 

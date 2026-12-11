@@ -93,8 +93,8 @@ Build in this order; each step feeds the next:
   the ontology to a new metadata store means re-ingesting and rebuilding.
 - Term names are unique and there is no rename tool: to fix a name, review
   the export and re-propose the term.
-- The source database must be PostgreSQL in this MVP; only the metadata
-  store may be SQLite.
+- Source ingest is verified for PostgreSQL and SQLite; other SQLAlchemy
+  dialects may work through the inspector but are unverified.
 
 ## Tool details
 
