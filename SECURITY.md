@@ -29,11 +29,13 @@ update at least every 14 days until the issue is resolved.
   connections run with a statement timeout and a forced row limit.
 - The SQL gate names MySQL's file, lock, and shell helpers as forbidden
   functions (`LOAD_FILE`, `BENCHMARK`, `GET_LOCK` and its siblings,
-  `sys_exec`, `sys_eval`), and MySQL's output syntax (`INTO OUTFILE`,
-  `INTO DUMPFILE`, `LOAD DATA INFILE`) fails closed because it does not
-  parse as a SELECT.
+  `sys_exec`, `sys_eval`), rejects locking clauses (`FOR UPDATE`, `FOR
+  SHARE`, `LOCK IN SHARE MODE`) so the read-only surface cannot acquire row
+  locks, and MySQL's output syntax (`INTO OUTFILE`, `INTO DUMPFILE`,
+  `LOAD DATA INFILE`) fails closed because it does not parse as a SELECT.
 - Driver errors are **sanitized before they reach the agent**: connection
-  failures are projected as a generic unreachable-database message (the raw
+  and authentication failures (including MySQL's `1045`/`2003`/`2006`)
+  are projected as a generic unreachable-database message (the raw
   text carries the server's socket, host, and port), and all other messages
   have URLs and credential assignments stripped.
 - The metadata store contains only the ontology (terms, attributes,

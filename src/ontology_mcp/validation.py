@@ -150,6 +150,11 @@ def check_read_only(statement: exp.Expression) -> str | None:
                     f"function '{name}' is not allowed; unknown or user-defined "
                     "functions are blocked by the read-only gate"
                 )
+        if isinstance(node, exp.Lock):
+            return (
+                "locking clauses (FOR UPDATE, FOR SHARE, LOCK IN SHARE MODE) "
+                "are not allowed; only read-only SELECT queries are allowed"
+            )
         if isinstance(node, (exp.Insert, exp.Update, exp.Delete, exp.Create, exp.Drop,
                             exp.Alter, exp.Merge, exp.TruncateTable, exp.Grant)):
             return "only read-only SELECT queries are allowed"

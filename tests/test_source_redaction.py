@@ -60,3 +60,32 @@ def test_sample_table_values_reports_read_failure():
     assert values == {}
     assert error is not None
     assert "does_not_exist" in error
+
+
+def test_mysql_connection_failure_becomes_generic_message():
+    message = (
+        "(pymysql.err.OperationalError) (2003, \"Can't connect to MySQL "
+        "server on '127.0.0.1:13399'\")"
+    )
+    projected = execution_error_message(Exception(message))
+    assert "unreachable" in projected
+    assert "127.0.0.1" not in projected
+    assert "13399" not in projected
+
+
+def test_mysql_auth_failure_becomes_generic_message():
+    message = (
+        "(pymysql.err.OperationalError) (1045, \"Access denied for user "
+        "'ontology_agent'@'127.0.0.1' (using password: YES)\")"
+    )
+    projected = execution_error_message(Exception(message))
+    assert "unreachable" in projected
+    assert "ontology_agent" not in projected
+    assert "127.0.0.1" not in projected
+
+
+def test_mysql_gone_away_becomes_generic_message():
+    message = '(pymysql.err.OperationalError) (2006, "MySQL server has gone away")'
+    projected = execution_error_message(Exception(message))
+    assert "unreachable" in projected
+    assert "MySQL server has gone away" not in projected

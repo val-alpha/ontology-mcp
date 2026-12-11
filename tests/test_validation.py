@@ -144,3 +144,18 @@ def test_select_into_rejected_by_read_only_rule():
     )
     assert not result.ok
     assert "read-only" in result.error or "INTO" in result.error
+
+
+def test_locking_clauses_are_rejected():
+    for sql in [
+        "SELECT customerid FROM sales.customers FOR UPDATE",
+        "SELECT customerid FROM sales.customers FOR SHARE",
+        "SELECT customerid FROM sales.customers LIMIT 1 LOCK IN SHARE MODE",
+        "SELECT * FROM (SELECT customerid FROM sales.customers FOR UPDATE) AS x",
+    ]:
+        result = check_sql(sql, "postgres", CATALOG)
+        assert not result.ok, sql
+        assert "lock" in result.error.lower(), sql
+        result = check_sql(sql, "mysql", CATALOG)
+        assert not result.ok, sql
+        assert "lock" in result.error.lower(), sql

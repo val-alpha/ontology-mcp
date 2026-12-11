@@ -128,7 +128,10 @@ def register_tools(mcp) -> None:
         """Ingest the source catalog into the ontology metadata store."""
         ref = _require_source()
         connection_id, fresh = _connection(ref, name)
-        result = source_mod.ingest_catalog(ref, metadata, connection_id)
+        try:
+            result = source_mod.ingest_catalog(ref, metadata, connection_id)
+        except Exception as exc:
+            return f"Ingest failed: {source_mod.execution_error_message(exc)}"
         failures = result.get("sampling_failures") or []
         status = ontology.build_status(metadata, connection_id)
         if fresh:
