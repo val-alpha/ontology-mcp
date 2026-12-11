@@ -40,9 +40,17 @@ def _suggest(name: str, options: list[str]) -> str | None:
     return matches[0] if matches else None
 
 
+# SQLAlchemy and sqlglot disagree on some dialect names.
+SQLGLOT_DIALECTS = {"postgresql": "postgres"}
+
+
+def sqlglot_dialect(dialect: str) -> str:
+    return SQLGLOT_DIALECTS.get(dialect, dialect)
+
+
 def parse_one(sql: str, dialect: str = "postgres") -> CheckResult:
     try:
-        statements = sqlglot.parse(sql, read=dialect)
+        statements = sqlglot.parse(sql, read=sqlglot_dialect(dialect))
     except sqlglot.errors.ParseError as exc:
         return CheckResult(ok=False, error=f"SQL does not parse: {exc}")
     statements = [s for s in statements if s is not None]

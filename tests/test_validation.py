@@ -1,5 +1,7 @@
 """Tests for the catalog-gated SQL validation."""
 
+import pytest
+
 from ontology_mcp.validation import check_read_only, check_sql, parse_one
 
 CATALOG = {
@@ -84,3 +86,13 @@ def test_unqualified_column_checked_against_referenced_tables():
     )
     assert not result.ok
     assert "customername" in result.error
+
+
+def test_sqlalchemy_postgresql_dialect_name_maps_to_sqlglot_postgres():
+    result = check_sql("SELECT 1", "postgresql", {})
+    assert result.ok
+
+
+def test_unknown_dialect_falls_through_unmapped():
+    with pytest.raises(ValueError, match="Unknown dialect"):
+        check_sql("SELECT 1", "not-a-dialect", {})

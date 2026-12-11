@@ -36,6 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI on GitHub Actions: lint, tests on Python 3.12 and 3.13, and an
   em-dash documentation audit.
 
+### Fixed
+
+- `describe_table` now accepts the qualified names `list_tables` shows
+  (`schema.table`); previously only bare names resolved.
+- SQL gate maps the SQLAlchemy dialect name `postgresql` to the sqlglot
+  name `postgres`; on PostgreSQL sources the gate previously crashed
+  instead of returning a structured rejection. Found by running the
+  server against a real PostgreSQL instance.
+
 ### Design notes
 
 - No LLM and no API keys inside the server: the connected agent performs
