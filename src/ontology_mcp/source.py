@@ -64,6 +64,13 @@ class SourceRef:
         return self.dialect.startswith("postgres")
 
 
+def pymysql_url(url: str) -> str:
+    """Map a plain mysql:// URL onto the bundled PyMySQL driver."""
+    if url.startswith("mysql://"):
+        return "mysql+pymysql://" + url[len("mysql://"):]
+    return url
+
+
 def table_key(schema_name: str | None, name: str) -> str:
     return f"{schema_name}.{name}" if schema_name else name
 
@@ -274,11 +281,18 @@ def _inspector_tables(engine: Engine, dialect: str) -> list[tuple[str | None, st
     from sqlalchemy import inspect
 
     inspector = inspect(engine)
+    default_schema = "main"
+    if dialect.startswith("mysql"):
+        with engine.connect() as conn:
+            default_schema = conn.execute(text("SELECT DATABASE()")).scalar() or ""
     out: list[tuple[str | None, str, int]] = []
     for name in inspector.get_table_names():
-        out.append(("main", name, _count_rows(engine, "main", name)))
+        out.append((default_schema, name, _count_rows(engine, default_schema, name)))
+    system_schemas = {
+        "main", "temp", "information_schema", "mysql", "performance_schema", "sys",
+    }
     for schema_name in inspector.get_schema_names():
-        if schema_name in ("main", "temp", "information_schema"):
+        if schema_name in system_schemas or schema_name == default_schema:
             continue
         for name in inspector.get_table_names(schema=schema_name):
             out.append((schema_name, name, _count_rows(engine, schema_name, name)))

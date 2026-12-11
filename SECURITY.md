@@ -27,6 +27,11 @@ update at least every 14 days until the issue is resolved.
   because they include PostgreSQL's file and system functions, table and
   column names gated against the catalog) before execution, and
   connections run with a statement timeout and a forced row limit.
+- The SQL gate names MySQL's file, lock, and shell helpers as forbidden
+  functions (`LOAD_FILE`, `BENCHMARK`, `GET_LOCK` and its siblings,
+  `sys_exec`, `sys_eval`), and MySQL's output syntax (`INTO OUTFILE`,
+  `INTO DUMPFILE`, `LOAD DATA INFILE`) fails closed because it does not
+  parse as a SELECT.
 - Driver errors are **sanitized before they reach the agent**: connection
   failures are projected as a generic unreachable-database message (the raw
   text carries the server's socket, host, and port), and all other messages
@@ -43,8 +48,13 @@ update at least every 14 days until the issue is resolved.
 
 ## Known limitations (by design, for the MVP)
 
-- Source connectors in this release target PostgreSQL and SQLite; other
-  dialects may work through the SQLAlchemy inspector but are not verified.
+- Source connectors in this release target PostgreSQL, MySQL, and SQLite;
+  other dialects may work through the SQLAlchemy inspector but are not
+  verified. MySQL behavior is verified in CI against a real MySQL 8.0
+  service, and live against MariaDB. On MySQL, `SQL_TIMEOUT_SECONDS` maps to
+  `max_execution_time` (MySQL 8) or `max_statement_time` (MariaDB); on a
+  server that accepts neither, the connection works but runs without a
+  server-side cap.
 - The server trusts the metadata store it starts with; protect the
   `METADATA_DATABASE_URL` accordingly. Anyone who can write to it can shape
   what the agent sees.
