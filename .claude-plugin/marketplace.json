@@ -10,7 +10,7 @@
       "name": "ontology-mcp",
       "source": "./",
       "description": "Skills that teach an agent to install, build, and query ontology-mcp over MCP.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": {
         "name": "Val Labs"
       },
