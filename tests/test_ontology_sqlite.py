@@ -116,7 +116,7 @@ def test_inferred_fk_without_rows_refused(engine):
         engine, fk_column, fk_column, "inferred", False, 0.0
     )
     assert not result["ok"]
-    assert "refused" in result["error"]
+    assert "not stored" in result["error"]
 
 
 def test_sqlite_url_accepted_by_settings(monkeypatch):

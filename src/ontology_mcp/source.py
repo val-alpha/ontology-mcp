@@ -141,6 +141,9 @@ def ingest_catalog(
             text("UPDATE connections SET ingested_at = :t WHERE id = :cid"),
             {"t": now(), "cid": connection_id},
         )
+    from ontology_mcp.ontology import register_declared_foreign_keys
+
+    register_declared_foreign_keys(metadata, connection_id)
     return {"tables_ingested": ingested}
 
 
@@ -223,13 +226,26 @@ def _inspector_tables(engine: Engine, dialect: str) -> list[tuple[str | None, st
     inspector = inspect(engine)
     out: list[tuple[str | None, str, int]] = []
     for name in inspector.get_table_names():
-        out.append((None, name, 0))
+        out.append(("main", name, _count_rows(engine, "main", name)))
     for schema_name in inspector.get_schema_names():
         if schema_name in ("main", "temp", "information_schema"):
             continue
         for name in inspector.get_table_names(schema=schema_name):
-            out.append((schema_name, name, 0))
+            out.append((schema_name, name, _count_rows(engine, schema_name, name)))
     return out
+
+
+def _count_rows(engine: Engine, schema_name: str | None, name: str) -> int:
+    """Exact count; SQLite catalogs are small and reltuples does not exist."""
+    try:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    text(f"SELECT COUNT(*) FROM {qualified_sql_name(engine.dialect.name, schema_name, name)}")
+                ).scalar() or 0
+            )
+    except Exception:
+        return 0
 
 
 def _inspector_columns(

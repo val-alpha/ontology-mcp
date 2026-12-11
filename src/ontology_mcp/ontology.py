@@ -50,6 +50,14 @@ def get_connection(engine: Engine, name: str) -> dict | None:
     )
 
 
+def get_connection_by_url(engine: Engine, url: str) -> dict | None:
+    return _one(
+        engine,
+        "SELECT id, name, url, dialect, ingested_at FROM connections WHERE url = :u",
+        {"u": url},
+    )
+
+
 def list_tables(engine: Engine, connection_id: str) -> list[dict]:
     return _rows(
         engine,
@@ -154,6 +162,62 @@ def resolve_column_ref(
     )
 
 
+def register_declared_foreign_keys(engine: Engine, connection_id: str) -> int:
+    """Turn the schema's declared FKs into trusted join edges.
+
+    Declared keys are schema facts, not inference: they are stored with
+    ``method='declared'`` without data validation, exactly as
+    NVIDIA/auto-ontology merges declared keys ahead of inferred ones.
+    """
+    rows = _rows(
+        engine,
+        """
+        SELECT c.id, c.fk_target_table, c.fk_target_column
+        FROM catalog_column c
+        JOIN catalog_table t ON t.id = c.table_id
+        WHERE t.connection_id = :cid AND c.is_declared_fk
+        """,
+        {"cid": connection_id},
+    )
+    created = 0
+    with engine.begin() as conn:
+        for row in rows:
+            target_table = (row["fk_target_table"] or "").split(".")[-1]
+            if not target_table:
+                continue
+            target = conn.execute(
+                text(
+                    """
+                    SELECT c2.id FROM catalog_column c2
+                    JOIN catalog_table t2 ON t2.id = c2.table_id
+                    WHERE t2.connection_id = :cid AND LOWER(t2.name) = LOWER(:tt)
+                      AND LOWER(c2.name) = LOWER(:tc)
+                    """
+                ),
+                {"cid": connection_id, "tt": target_table, "tc": row["fk_target_column"]},
+            ).fetchone()
+            if not target:
+                continue
+            existing = conn.execute(
+                text(
+                    "SELECT 1 FROM semantic_fk WHERE from_column_id = :f AND to_column_id = :t"
+                ),
+                {"f": row["id"], "t": target[0]},
+            ).fetchone()
+            if existing:
+                continue
+            conn.execute(
+                text(
+                    "INSERT INTO semantic_fk (id, from_column_id, to_column_id, method, "
+                    "join_returns_rows, matched_ratio, created_at) "
+                    "VALUES (:id, :f, :t, 'declared', 1, 1.0, :c)"
+                ),
+                {"id": new_id(), "f": row["id"], "t": target[0], "c": now()},
+            )
+            created += 1
+    return created
+
+
 def propose_term(engine: Engine, name: str, description: str, synonyms: list[str],
                  table_ids: list[str]) -> dict:
     existing = _one(engine, "SELECT id FROM term WHERE name = :n", {"n": name})
@@ -223,7 +287,7 @@ def propose_foreign_key(
     if method not in ("declared", "inferred"):
         return {"ok": False, "error": "method must be 'declared' or 'inferred'"}
     if method == "inferred" and not join_returns_rows:
-        return {"ok": False, "error": "refused: the join returns no rows, inference not stored"}
+        return {"ok": False, "error": "the join returns no rows; an inferred join is not stored"}
     existing = _one(
         engine,
         "SELECT id FROM semantic_fk WHERE from_column_id = :f AND to_column_id = :t",

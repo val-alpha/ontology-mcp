@@ -61,11 +61,18 @@ def _require_source() -> source_mod.SourceRef:
 
 
 def _connection(engine_ref: source_mod.SourceRef, name: str) -> tuple[str, bool]:
-    connection = ontology.get_connection(metadata, name)
+    """Resolve the metadata connection for the default source by its URL.
+
+    Tools never need to agree on a connection label: whichever name
+    connect_database was given, the URL of SOURCE_DATABASE_URL identifies
+    the catalog.
+    """
+    url = get_settings().source_database_url or ""
+    connection = ontology.get_connection_by_url(metadata, url) if url else None
     if connection:
         return connection["id"], False
     connection_id = ontology.get_or_create_connection(
-        metadata, name, get_settings().source_database_url or "", engine_ref.dialect
+        metadata, name, url, engine_ref.dialect
     )
     return connection_id, True
 
@@ -496,6 +503,7 @@ def register_tools(mcp) -> None:
                     f"{hit.description}\n  type: {hit.payload.get('datatype')}"
                     + (f"\n  samples: {hit.payload.get('sample_values')}" if hit.payload.get("sample_values") else "")
                 )
+                shown_tables.append([hit.payload.get("table") or ""])
             else:
                 blocks.append(
                     f"{mark}SQL ATTRIBUTE {hit.name}: {hit.description}\n  sql: {hit.payload.get('sql')}"
@@ -534,6 +542,13 @@ def register_tools(mcp) -> None:
                 f"{edge['to_schema']}.{edge['to_table']}.{edge['to_column']}"
                 f" ({edge['method']}{', certified' if edge['certified'] else ''})"
             )
+        grounded: list[str] = []
+        for edge in result["joins"]:
+            grounded.extend([
+                source_mod.table_key(edge["from_schema"], edge["from_table"]),
+                source_mod.table_key(edge["to_schema"], edge["to_table"]),
+            ])
+        session_mod.mark_shown("default", grounded)
         return "Path: " + " -> ".join(result["path"]) + "\nJoins:\n" + "\n".join(lines)
 
     @mcp.tool(
