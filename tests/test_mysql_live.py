@@ -188,6 +188,8 @@ def test_timeout_session_var_applied(live):
 
     ref = server_mod._require_source()
     with ref.engine.connect() as conn:
-        row = conn.execute(text("SELECT @@max_statement_time")).scalar()
-    assert row is not None
-    assert float(row) > 0
+        try:
+            value = float(conn.execute(text("SELECT @@max_execution_time")).scalar())
+        except Exception:
+            value = float(conn.execute(text("SELECT @@max_statement_time")).scalar())
+    assert value > 0
