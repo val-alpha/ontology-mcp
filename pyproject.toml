@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ontology-mcp"
-version = "0.2.0"
+version = "0.1.2"
 description = "MCP server that builds and serves a business ontology over your SQL databases; your connected agent is the brain."
 readme = "README.md"
 requires-python = ">=3.12"
