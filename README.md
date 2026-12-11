@@ -186,6 +186,8 @@ The short list; the full reasoning is in
 
 ## Documentation
 
+- [Quickstart](docs/quickstart.md): from zero to a grounded answer with a
+  disposable demo database.
 - [Architecture](docs/architecture.md): how the server works, the schema,
   and the gates that keep answers trustworthy.
 - [Tool reference](skills/ontology-mcp-build/references/tool-reference.md):

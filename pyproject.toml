@@ -13,6 +13,7 @@ authors = [{ name = "Val Labs" }]
 keywords = ["mcp", "ontology", "text-to-sql", "semantic-layer", "ai-agents"]
 classifiers = [
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "License :: OSI Approved :: Apache Software License",
 ]
 dependencies = [

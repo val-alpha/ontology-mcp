@@ -174,7 +174,11 @@ def register_tools(mcp) -> None:
         """Columns, types, keys, samples, and related terms for one table."""
         ref = _require_source()
         connection_id, _ = _connection(ref, "default")
-        row = ontology.get_table(metadata, connection_id, schema_name or None, table)
+        schema_resolved = schema_name or None
+        bare = table
+        if "." in bare:
+            schema_resolved, bare = bare.split(".", 1)
+        row = ontology.get_table(metadata, connection_id, schema_resolved, bare)
         if not row:
             tables = ontology.list_tables(metadata, connection_id)
             names = [source_mod.table_key(t["schema_name"], t["name"]) for t in tables]

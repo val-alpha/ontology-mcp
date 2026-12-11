@@ -127,6 +127,10 @@ def test_end_to_end_dummy_world(e2e, capsys):
     show("describe_table", out)
     assert "FK ->" in out and "samples:" in out
 
+    out = call(server, "describe_table", {"table": "main.invoicelines"})
+    show("describe_table qualified (as shown by list_tables)", out)
+    assert "main.invoicelines" in out and "FK ->" in out
+
     for term_name, desc, synonyms, tables in [
         ("State Province", ("A state where customers are located; revenue is often "
          "grouped by state province"), ["state", "region"], ["main.stateprovinces"]),
