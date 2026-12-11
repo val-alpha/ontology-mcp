@@ -565,7 +565,11 @@ def register_tools(mcp) -> None:
     def run_sql(
         sql: Annotated[str, Field(
             description="One read-only SELECT composed only from tables and "
-            "columns shown by retrieve or describe_table in this session.")],
+            "columns shown by retrieve or describe_table in this session. Example: "
+            "'SELECT si.stockitemname, SUM(il.extendedprice) AS revenue "
+            "FROM main.invoicelines il JOIN main.invoices i ON il.invoiceid = "
+            "i.invoiceid WHERE sp.stateprovincename = 'Pennsylvania' "
+            "GROUP BY si.stockitemname LIMIT 10'.")],
         final: Annotated[bool, Field(
             description="True for the query whose result you will present. Keep "
             "True; exploratory queries also pass through the same gate.")] = True,
@@ -627,7 +631,9 @@ def register_tools(mcp) -> None:
     )
     def check_answerable(
         question: Annotated[str, Field(
-            description="The user's question verbatim, before any rephrasing.")],
+            description="The user's question verbatim, before any rephrasing. "
+            "Example: 'What was revenue for the USB food flash drive in "
+            "Pennsylvania in June 2015?'.")],
     ) -> str:
         """How much of a question the ontology covers."""
         hits = ontology.all_hits(metadata)
