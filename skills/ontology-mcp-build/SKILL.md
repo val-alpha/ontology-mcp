@@ -83,6 +83,19 @@ Build in this order; each step feeds the next:
 - State meaning-changing proposals to the user before storing them; do not
   silently rewrite the glossary.
 
+## Limitations
+
+- The server validates structure and data, never business meaning: a wrong
+  description or a wrong metric formula stores without complaint as long as
+  the SQL parses against the catalog. Review followed by `certify` is the
+  only quality mechanism for meaning.
+- Import does not exist in this MVP: `export_ontology` is one-way. Moving
+  the ontology to a new metadata store means re-ingesting and rebuilding.
+- Term names are unique and there is no rename tool: to fix a name, review
+  the export and re-propose the term.
+- The source database must be PostgreSQL in this MVP; only the metadata
+  store may be SQLite.
+
 ## Tool details
 
 Exact parameters, refusal conditions, and stored evidence per tool are in
