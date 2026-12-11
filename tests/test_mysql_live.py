@@ -20,8 +20,13 @@ from sqlalchemy import create_engine, text
 
 from ontology_mcp.config import get_settings
 from ontology_mcp.server import create_server
+from ontology_mcp.source import pymysql_url
 
 MYSQL_URL = os.environ.get("MYSQL_TEST_URL", "")
+
+
+def _engine(url: str):
+    return create_engine(pymysql_url(url))
 
 pytestmark = pytest.mark.skipif(
     not MYSQL_URL,
@@ -64,7 +69,7 @@ TABLES = ["invoices", "customers", "stateprovinces"]
 
 
 def reset_source() -> None:
-    engine = create_engine(MYSQL_URL)
+    engine = _engine(MYSQL_URL)
     with engine.begin() as conn:
         for statement in DDL.split(";"):
             if statement.strip():
@@ -90,7 +95,7 @@ def live(tmp_path: Path, monkeypatch):
     ensure_schema(metadata_engine())
     server = create_server()
     yield server
-    engine = create_engine(MYSQL_URL)
+    engine = _engine(MYSQL_URL)
     with engine.begin() as conn:
         for table in TABLES:
             conn.execute(text(f"DROP TABLE IF EXISTS {table}"))

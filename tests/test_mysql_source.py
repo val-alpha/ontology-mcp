@@ -7,7 +7,19 @@ from sqlalchemy import create_engine
 
 from ontology_mcp.config import get_settings
 from ontology_mcp.server import _source_for, _sources
-from ontology_mcp.source import qualified_sql_name, quote_ident
+from ontology_mcp.source import pymysql_url, qualified_sql_name, quote_ident
+
+
+def test_pymysql_url_normalizes_plain_mysql_scheme():
+    assert pymysql_url("mysql://user:pw@localhost:3306/appdb") == (
+        "mysql+pymysql://user:pw@localhost:3306/appdb"
+    )
+    assert pymysql_url("mysql+pymysql://user:pw@localhost/db") == (
+        "mysql+pymysql://user:pw@localhost/db"
+    )
+    assert pymysql_url("postgresql://user:pw@localhost/db") == (
+        "postgresql://user:pw@localhost/db"
+    )
 
 
 @pytest.fixture(autouse=True)

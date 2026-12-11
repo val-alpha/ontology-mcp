@@ -64,6 +64,13 @@ class SourceRef:
         return self.dialect.startswith("postgres")
 
 
+def pymysql_url(url: str) -> str:
+    """Map a plain mysql:// URL onto the bundled PyMySQL driver."""
+    if url.startswith("mysql://"):
+        return "mysql+pymysql://" + url[len("mysql://"):]
+    return url
+
+
 def table_key(schema_name: str | None, name: str) -> str:
     return f"{schema_name}.{name}" if schema_name else name
 

@@ -32,8 +32,7 @@ def _default_source() -> source_mod.SourceRef | None:
 
 
 def _mysql_engine(url: str) -> Engine:
-    if url.startswith("mysql://"):
-        url = "mysql+pymysql://" + url[len("mysql://"):]
+    url = source_mod.pymysql_url(url)
     engine = create_engine(
         url,
         pool_pre_ping=True,
