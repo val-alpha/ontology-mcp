@@ -37,7 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "examples"))
 
-MAX_STEPS = 30
+MAX_STEPS = int(os.environ.get("AGENT_MAX_STEPS", "30"))
 ASK_EXPECTED_REVENUE = "480"
 
 
@@ -73,8 +73,17 @@ def chat(base_url: str, key: str, model: str, payload: dict) -> dict:
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        return json.loads(response.read())
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        if error.code in (502, 503):
+            import time
+
+            time.sleep(3)
+            with urllib.request.urlopen(request, timeout=180) as response:
+                return json.loads(response.read())
+        raise
 
 
 async def run_agent(server, base_url: str, key: str, model: str, prompt: str) -> tuple[list[tuple[str, str]], str]:
@@ -95,6 +104,7 @@ async def run_agent(server, base_url: str, key: str, model: str, prompt: str) ->
         {"role": "user", "content": prompt},
     ]
     calls: list[tuple[str, str]] = []
+    transcript: list[dict] = []
     final = ""
     for _ in range(MAX_STEPS):
         payload = {
@@ -103,11 +113,17 @@ async def run_agent(server, base_url: str, key: str, model: str, prompt: str) ->
             "tools": api_tools,
             "tool_choice": "auto",
             "temperature": 0,
+            "max_tokens": int(os.environ.get("AGENT_MAX_TOKENS", "4096")),
         }
         response = chat(base_url, key, model, payload)
         message = response["choices"][0]["message"]
         tool_calls = message.get("tool_calls") or []
-        messages.append(message)
+        assistant_entry: dict = {"role": "assistant"}
+        if message.get("content"):
+            assistant_entry["content"] = message["content"]
+        if tool_calls:
+            assistant_entry["tool_calls"] = tool_calls
+        messages.append(assistant_entry)
         if not tool_calls:
             final = message.get("content") or ""
             break
@@ -117,6 +133,7 @@ async def run_agent(server, base_url: str, key: str, model: str, prompt: str) ->
             result = await server.call_tool(name, arguments)
             text = result[0][0].text if isinstance(result, list) else str(result)
             calls.append((name, text))
+            transcript.append({"tool": name, "arguments": arguments, "output": text})
             print(f"  agent -> {name}({json.dumps(arguments, ensure_ascii=False)[:120]})")
             print(f"    <- {text.splitlines()[0][:150] if text else '(empty)'}")
             messages.append({
@@ -125,7 +142,7 @@ async def run_agent(server, base_url: str, key: str, model: str, prompt: str) ->
                 "name": name,
                 "content": text,
             })
-    return calls, final
+    return calls, final, transcript
 
 
 def evaluate_build(calls: list[str]) -> tuple[list[str], list[str]]:
@@ -181,7 +198,7 @@ def prepare_env(isolate: bool) -> None:
             raise SystemExit(f"{variable} is required (or run without --real-db to use the demo database)")
 
 
-async def main_async(phase: str, isolate: bool) -> int:
+async def main_async(phase: str, isolate: bool, transcript_path: str | None) -> int:
     from ontology_mcp.config import get_settings
     from ontology_mcp.server import create_server
 
@@ -198,7 +215,7 @@ async def main_async(phase: str, isolate: bool) -> int:
 
     if phase in ("both", "build"):
         print("=== build phase (agent drives, empty ontology) ===")
-        agent_calls, final = await run_agent(server, base_url, key, model, BUILD_PROMPT)
+        agent_calls, final, transcript = await run_agent(server, base_url, key, model, BUILD_PROMPT)
         calls = [name for name, _ in agent_calls]
         outputs = [text for _, text in agent_calls]
         failures, warnings = evaluate_build(calls)
@@ -210,6 +227,10 @@ async def main_async(phase: str, isolate: bool) -> int:
             print(f"  warn: {warning}")
         if not failures:
             print("  build phase PASS")
+        if transcript_path:
+            Path(transcript_path).write_text(json.dumps(
+                {"phase": "build", "prompt": BUILD_PROMPT, "final": final, "calls": transcript}, indent=2,
+            ))
 
     if phase in ("both", "ask"):
         print("=== ask phase (ontology prebuilt deterministically, agent answers) ===")
@@ -224,7 +245,7 @@ async def main_async(phase: str, isolate: bool) -> int:
         })
         for table in ["main.invoices", "main.customers", "main.stateprovinces", "main.invoicelines", "main.stockitems"]:
             await server.call_tool("describe_table", {"table": table})
-        agent_calls, final = await run_agent(server, base_url, key, model, ASK_PROMPT)
+        agent_calls, final, transcript = await run_agent(server, base_url, key, model, ASK_PROMPT)
         calls = [name for name, _ in agent_calls]
         outputs = [text for _, text in agent_calls]
         failures = evaluate_ask(calls, outputs, final)
@@ -234,6 +255,10 @@ async def main_async(phase: str, isolate: bool) -> int:
             print(f"  FAIL: {problem}")
         if not failures:
             print("  ask phase PASS")
+        if transcript_path:
+            Path(transcript_path).write_text(json.dumps(
+                {"phase": "ask", "prompt": ASK_PROMPT, "final": final, "calls": transcript}, indent=2,
+            ))
 
     print("=== overall: PASS ===" if passed else "=== overall: FAIL ===")
     return 0 if passed else 1
@@ -247,8 +272,12 @@ def main() -> None:
         action="store_true",
         help="use METADATA_DATABASE_URL and SOURCE_DATABASE_URL from the environment instead of a disposable demo database",
     )
+    parser.add_argument(
+        "--transcript",
+        help="write the full agent input/output transcript as JSON to this path",
+    )
     args = parser.parse_args()
-    raise SystemExit(asyncio.run(main_async(args.phase, isolate=not args.real_db)))
+    raise SystemExit(asyncio.run(main_async(args.phase, isolate=not args.real_db, transcript_path=args.transcript)))
 
 
 if __name__ == "__main__":
