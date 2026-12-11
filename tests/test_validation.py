@@ -1,0 +1,86 @@
+"""Tests for the catalog-gated SQL validation."""
+
+from ontology_mcp.validation import check_read_only, check_sql, parse_one
+
+CATALOG = {
+    "sales.invoicelines": ["invoicelineid", "invoiceid", "stockitemid", "extendedprice", "quantity"],
+    "sales.invoices": ["invoiceid", "customerid", "invoicedate"],
+    "sales.customers": ["customerid", "customername", "deliverycityid"],
+}
+
+
+def test_valid_query_passes():
+    result = check_sql(
+        "SELECT SUM(il.extendedprice) FROM sales.invoicelines il "
+        "JOIN sales.invoices i ON il.invoiceid = i.invoiceid",
+        "postgres",
+        CATALOG,
+    )
+    assert result.ok
+    assert set(result.tables) == {"sales.invoicelines", "sales.invoices"}
+
+
+def test_unknown_column_rejected_with_suggestion():
+    result = check_sql(
+        "SELECT extended_price FROM sales.invoicelines", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "extendedprice" in result.error
+    assert "not in the catalog" in result.error
+
+
+def test_unknown_table_rejected_with_suggestion():
+    result = check_sql(
+        "SELECT * FROM sales.invoiceline", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "invoicelines" in result.error
+
+
+def test_cte_names_are_exempt():
+    result = check_sql(
+        "WITH totals AS (SELECT SUM(extendedprice) AS t FROM sales.invoicelines) "
+        "SELECT t FROM totals",
+        "postgres",
+        CATALOG,
+    )
+    assert result.ok
+
+
+def test_derived_column_from_subquery_is_exempt():
+    result = check_sql(
+        "SELECT x.t FROM (SELECT SUM(extendedprice) AS t FROM sales.invoicelines) x",
+        "postgres",
+        CATALOG,
+    )
+    assert result.ok
+
+
+def test_insert_rejected():
+    result = check_sql(
+        "INSERT INTO sales.invoices VALUES (1, 2, '2024-01-01')", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "read-only" in result.error
+
+
+def test_two_statements_rejected():
+    result = check_sql(
+        "SELECT 1; SELECT 2", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "exactly one" in result.error
+
+
+def test_forbidden_function_rejected():
+    parsed = parse_one("SELECT pg_sleep(10)", "postgres")
+    assert parsed.ok
+    assert check_read_only(parsed.statement) is not None
+
+
+def test_unqualified_column_checked_against_referenced_tables():
+    result = check_sql(
+        "SELECT customername FROM sales.invoices", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "customername" in result.error
