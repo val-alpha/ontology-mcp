@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A table surfaced through `describe_table`, `retrieve`, or `find_join_path`
+  is now queryable in `run_sql` with or without its schema prefix. Before,
+  an unqualified name was refused by the grounding gate even though the
+  agent had followed the workflow.
 - The automatic `LIMIT 100` row limit is now always applied. A `LIMIT`-like
   word inside a string literal used to suppress the wrapper, so the whole
   result set was fetched into memory before truncation.

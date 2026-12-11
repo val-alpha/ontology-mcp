@@ -199,7 +199,7 @@ def register_tools(mcp) -> None:
             )
         columns = ontology.get_columns(metadata, row["id"])
         key = source_mod.table_key(row["schema_name"], row["name"])
-        session_mod.mark_shown("default", [key])
+        session_mod.mark_shown_tables("default", [key])
         lines = [f"{key} (~{row['row_estimate']} rows)"]
         for c in columns:
             flags = []
@@ -523,7 +523,7 @@ def register_tools(mcp) -> None:
         flat_tables: list[str] = []
         for group in shown_tables:
             flat_tables.extend(group)
-        session_mod.mark_shown("default", flat_tables)
+        session_mod.mark_shown_tables("default", flat_tables)
         return "\n\n".join(blocks)
 
     @mcp.tool(
@@ -560,7 +560,7 @@ def register_tools(mcp) -> None:
                 source_mod.table_key(edge["from_schema"], edge["from_table"]),
                 source_mod.table_key(edge["to_schema"], edge["to_table"]),
             ])
-        session_mod.mark_shown("default", grounded)
+        session_mod.mark_shown_tables("default", grounded)
         return "Path: " + " -> ".join(result["path"]) + "\nJoins:\n" + "\n".join(lines)
 
     @mcp.tool(

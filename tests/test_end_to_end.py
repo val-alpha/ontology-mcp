@@ -303,3 +303,16 @@ def test_connect_database_reports_sampling_failures(e2e, monkeypatch):
     out = call(server, "connect_database", {"name": "demo"})
     assert "sampling failed" in out.lower()
     assert "customers" in out
+
+
+def test_unqualified_run_sql_after_describe_table(e2e):
+    server = e2e
+    call(server, "connect_database", {"name": "demo"})
+    call(server, "describe_table", {"table": "invoicelines"})
+    out = call(server, "run_sql", {
+        "sql": "SELECT extendedprice FROM invoicelines WHERE invoicelineid = 900"
+    })
+    assert out.startswith("Columns:"), (
+        "a table shown by describe_table must ground both its qualified and "
+        "bare name, so unqualified SQL works"
+    )

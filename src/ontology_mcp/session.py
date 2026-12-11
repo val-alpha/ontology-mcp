@@ -24,3 +24,19 @@ def was_shown(session_id: str, table_key: str) -> bool:
 
 def shown_tables(session_id: str) -> set[str]:
     return set(_shown.get(session_id, set()))
+
+
+def mark_shown_tables(session_id: str, table_keys: list[str]) -> None:
+    """Ground tables under both their qualified and bare name.
+
+    The gate compares the names as they appear in the agent's SQL, so a
+    table surfaced once (by describe_table, retrieve, or find_join_path)
+    must be queryable with or without its schema prefix.
+    """
+    expanded: list[str] = []
+    for key in table_keys:
+        expanded.append(key)
+        bare = key.rsplit(".", 1)[-1]
+        if bare != key:
+            expanded.append(bare)
+    mark_shown(session_id, expanded)
