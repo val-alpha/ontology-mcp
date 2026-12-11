@@ -111,6 +111,46 @@ Point your agent harness at these folders (or copy them into its skill
 directory) and it will know the build and ask workflows without a custom
 system prompt.
 
+### Install in Claude Code
+
+The repository root is a Claude Code plugin marketplace. In Claude Code:
+
+```
+/plugin marketplace add val-alpha/ontology-mcp
+/plugin install ontology-mcp@ontology-mcp
+```
+
+The three skills load as `/ontology-mcp:ontology-mcp-setup`,
+`/ontology-mcp:ontology-mcp-build`, and `/ontology-mcp:ontology-mcp-ask`,
+and Claude can also invoke them on its own when a task matches. To test
+locally before installing: `claude plugin validate .`, then
+`claude plugin marketplace add .`.
+
+### Install in Vibe Code (CLI, VS Code extension, Desktop)
+
+Vibe reads the same Agent Skills format. Two ways:
+
+- **As a plugin** (skills appear as slash commands): clone the repository,
+  then link or copy it into the plugins directory and run `/reload-plugins`:
+
+  ```bash
+  git clone https://github.com/val-alpha/ontology-mcp.git
+  ln -s "$(pwd)/ontology-mcp" ~/.vibe/plugins/ontology-mcp
+  ```
+
+- **As plain skills**: point `skill_paths` at the clone's `skills/` folder
+  in `~/.vibe/config.toml`:
+
+  ```toml
+  skill_paths = ["/path/to/ontology-mcp/skills"]
+  ```
+
+  or copy the three skill folders into `~/.vibe/skills/`.
+
+For other agent harnesses, copy the skill folders into whatever directory
+the harness scans for `SKILL.md` files, or reference them from a system
+prompt; the format follows the open Agent Skills standard.
+
 ## Design
 
 - **Deterministic server**: retrieval is PostgreSQL full-text search over
