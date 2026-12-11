@@ -24,6 +24,50 @@ FORBIDDEN_FUNCTIONS = {
     "writefile",
 }
 
+# Functions sqlglot parses as unknown (Anonymous) that are still ordinary
+# read-only scalar or JSON helpers on PostgreSQL and SQLite. Everything else
+# that sqlglot cannot map to a known function class is rejected, because
+# unknown functions include PostgreSQL's file and system functions
+# (pg_read_file, pg_ls_dir, current_setting, lo_import, dblink, pg_sleep, ...)
+# and any user-defined function on the source database.
+ALLOWED_ANONYMOUS_FUNCTIONS = {
+    "date_part",
+    "to_date",
+    "to_timestamp",
+    "setseed",
+    "now",
+    "array_length",
+    "array_to_string",
+    "string_to_array",
+    "jsonb_array_elements",
+    "jsonb_each",
+    "jsonb_extract",
+    "jsonb_object_keys",
+    "json_extract",
+    "json_each",
+    "json_tree",
+    "json_array",
+    "json_object",
+    "strftime",
+    "printf",
+    "date",
+    "datetime",
+    "julianday",
+    "unixepoch",
+    "instr",
+    "ltrim",
+    "rtrim",
+    "replace",
+    "substr",
+    "hex",
+    "quote",
+    "char",
+    "unicode",
+    "iif",
+    "typeof",
+    "sqlite_version",
+}
+
 
 @dataclass
 class CheckResult:
@@ -72,11 +116,22 @@ def _function_name(node: exp.Expression) -> str:
 
 
 def check_read_only(statement: exp.Expression) -> str | None:
+    if statement.args.get("into") is not None:
+        return "SELECT INTO is not allowed; only read-only SELECT queries are allowed"
     for node in statement.walk():
         if isinstance(node, exp.Func):
             name = _function_name(node)
             if name in FORBIDDEN_FUNCTIONS:
                 return f"function '{name}' is not allowed"
+            if (
+                isinstance(node, exp.Anonymous)
+                and name
+                and name not in ALLOWED_ANONYMOUS_FUNCTIONS
+            ):
+                return (
+                    f"function '{name}' is not allowed; unknown or user-defined "
+                    "functions are blocked by the read-only gate"
+                )
         if isinstance(node, (exp.Insert, exp.Update, exp.Delete, exp.Create, exp.Drop,
                             exp.Alter, exp.Merge, exp.TruncateTable, exp.Grant)):
             return "only read-only SELECT queries are allowed"

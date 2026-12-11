@@ -10,6 +10,8 @@ Checked by parsing the statement against the catalog before execution.
 | Message pattern | Meaning | Fix |
 |---|---|---|
 | `only one SELECT statement` | Multiple statements or a non-SELECT | Send exactly one SELECT |
+| `only read-only SELECT queries are allowed` | A write statement, `SELECT INTO`, or raw command | Recompose as a plain SELECT |
+| `function 'x' is not allowed` | Unknown or user-defined function; the gate allows standard SQL functions only | Use a standard function (SUM, COUNT, AVG, MIN, MAX, LOWER, CAST, DATE_TRUNC, ...) |
 | `table 'x' not in the catalog` (+ suggestion) | The table was never ingested or is misspelled | Use the suggested name, or `list_tables` |
 | `column 'c' not found on table 't'` (+ suggestion) | Column misspelled or not on that table | Use the suggestion or `describe_table` |
 | `ambiguous column` | Unqualified name matches several tables in the query | Qualify it with a table alias |
@@ -19,16 +21,19 @@ Checked by parsing the statement against the catalog before execution.
 Message: `REJECTED: these tables never appeared in a retrieve or
 describe_table result in this session: ...`
 
-A table must surface through `retrieve`, `describe_table`, `list_tables`,
-or `find_join_path` before `run_sql` accepts it. This is what keeps queries
+A table must surface through `retrieve`, `describe_table`, or
+`find_join_path` before `run_sql` accepts it. `list_tables` does not count:
+an overview of names is not grounds for querying. This is what keeps queries
 grounded in ontology content. Surface the named tables with `retrieve`
 (using their business terms), then recompose the query.
 
 ## Execution failures
 
-`Execution error: <database message>` is the source database's own error,
-passed through. Read it: syntax the parser accepted but the engine rejects,
-permissions, timeouts. Fix and retry; the timeout default is 30 seconds.
+`Execution error: <message>` is a sanitized view of the source database's
+own error: connection failures are reported as a generic unreachable-database
+message, and everything else keeps its useful text with credentials removed.
+Read it: syntax the parser accepted but the engine rejects, permissions,
+timeouts. Fix and retry; the timeout default is 30 seconds.
 
 ## Empty results
 

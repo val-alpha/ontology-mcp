@@ -96,3 +96,51 @@ def test_sqlalchemy_postgresql_dialect_name_maps_to_sqlglot_postgres():
 def test_unknown_dialect_falls_through_unmapped():
     with pytest.raises(ValueError, match="Unknown dialect"):
         check_sql("SELECT 1", "not-a-dialect", {})
+
+
+def test_postgres_file_read_function_rejected():
+    result = check_sql(
+        "SELECT pg_read_file('/etc/passwd') AS line", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "pg_read_file" in result.error
+
+
+def test_postgres_setting_function_rejected():
+    result = check_sql(
+        "SELECT current_setting('data_directory')", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "current_setting" in result.error
+
+
+def test_user_defined_function_rejected():
+    result = check_sql(
+        "SELECT steal_secrets(customerid) FROM sales.customers", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "steal_secrets" in result.error
+
+
+def test_standard_functions_still_allowed():
+    result = check_sql(
+        "SELECT SUM(invoiceid), DATE_TRUNC('month', invoicedate) FROM sales.invoices",
+        "postgres",
+        CATALOG,
+    )
+    assert result.ok
+
+
+def test_sqlite_strftime_allowed():
+    result = check_sql(
+        "SELECT STRFTIME('%Y', invoicedate) FROM sales.invoices", "sqlite", CATALOG
+    )
+    assert result.ok
+
+
+def test_select_into_rejected_by_read_only_rule():
+    result = check_sql(
+        "SELECT customerid INTO steal FROM sales.customers", "postgres", CATALOG
+    )
+    assert not result.ok
+    assert "read-only" in result.error or "INTO" in result.error

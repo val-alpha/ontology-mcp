@@ -103,6 +103,7 @@ def register_tools(mcp) -> None:
         ref = _require_source()
         connection_id, fresh = _connection(ref, name)
         result = source_mod.ingest_catalog(ref, metadata, connection_id)
+        failures = result.get("sampling_failures") or []
         status = ontology.build_status(metadata, connection_id)
         if fresh:
             intro = (
@@ -118,8 +119,16 @@ def register_tools(mcp) -> None:
                 f"Refreshed the catalog of '{name}': {result['tables_ingested']} tables. "
                 "Existing ontology elements were kept."
             )
+        warning = ""
+        if failures:
+            listed = "; ".join(f"{table} ({reason})" for table, reason in failures)
+            warning = (
+                f"\n\nWarning: value sampling failed for {len(failures)} table(s): "
+                f"{listed}. Those tables were cataloged, but describe_table will "
+                "show them without sample values."
+            )
         return (
-            f"{intro}\n\nProgress: {status['tables_with_terms']}/{status['tables_total']} "
+            f"{intro}{warning}\n\nProgress: {status['tables_with_terms']}/{status['tables_total']} "
             f"tables have terms; {status.get('terms', 0)} terms total "
             f"({status.get('terms_certified', 0)} certified)."
         )
@@ -145,7 +154,6 @@ def register_tools(mcp) -> None:
         lines = []
         for t in tables:
             key = source_mod.table_key(t["schema_name"], t["name"])
-            session_mod.mark_shown("default", [key])
             term = f" -> term: {t['term_name']}" if t["term_name"] else " -> no term yet"
             lines.append(
                 f"{key} ({t['column_count']} cols, ~{t['row_estimate']} rows){term}"
@@ -191,7 +199,7 @@ def register_tools(mcp) -> None:
             )
         columns = ontology.get_columns(metadata, row["id"])
         key = source_mod.table_key(row["schema_name"], row["name"])
-        session_mod.mark_shown("default", [key])
+        session_mod.mark_shown_tables("default", [key])
         lines = [f"{key} (~{row['row_estimate']} rows)"]
         for c in columns:
             flags = []
@@ -515,7 +523,7 @@ def register_tools(mcp) -> None:
         flat_tables: list[str] = []
         for group in shown_tables:
             flat_tables.extend(group)
-        session_mod.mark_shown("default", flat_tables)
+        session_mod.mark_shown_tables("default", flat_tables)
         return "\n\n".join(blocks)
 
     @mcp.tool(
@@ -552,7 +560,7 @@ def register_tools(mcp) -> None:
                 source_mod.table_key(edge["from_schema"], edge["from_table"]),
                 source_mod.table_key(edge["to_schema"], edge["to_table"]),
             ])
-        session_mod.mark_shown("default", grounded)
+        session_mod.mark_shown_tables("default", grounded)
         return "Path: " + " -> ".join(result["path"]) + "\nJoins:\n" + "\n".join(lines)
 
     @mcp.tool(
@@ -595,18 +603,17 @@ def register_tools(mcp) -> None:
                 f"result in this session: {', '.join(not_shown)}. Call retrieve for "
                 "them first; this gate keeps queries grounded in the ontology."
             )
-        limited = sql.rstrip().rstrip(";")
-        if not _has_limit(limited):
-            limited = f"SELECT * FROM ({limited}) AS _ontology_sub LIMIT 100"
+        limited = sql.rstrip().rstrip(";").rstrip()
+        wrapped = f"SELECT * FROM ({limited}) AS _ontology_sub LIMIT 100"
         try:
             with ref.engine.connect().execution_options(
                 statement_timeout=get_settings().sql_timeout_seconds * 1000
             ) as conn:
-                result = conn.execute(text(limited))
+                result = conn.execute(text(wrapped))
                 keys = list(result.keys())
                 rows = result.fetchall()[:100]
         except Exception as exc:
-            return f"Execution error: {exc}. Fix the query and retry."
+            return f"Execution error: {source_mod.execution_error_message(exc)}. Fix the query and retry."
         if not rows:
             return (
                 "The query ran and returned 0 rows. Check whether the filters are too "
@@ -620,7 +627,7 @@ def register_tools(mcp) -> None:
         shown = len(rows)
         return (
             f"Columns: {header}\n{body}\n\n[{shown} row(s) returned, showing up to 20; "
-            "the executed SQL follows]\nSQL: " + limited
+            "the executed SQL follows]\nSQL: " + wrapped
         )
 
     @mcp.tool(
@@ -657,11 +664,6 @@ def register_tools(mcp) -> None:
                 "does not cover the missing concepts. Do not guess their meaning."
             )
         return text_out
-
-
-def _has_limit(sql: str) -> bool:
-    lowered = sql.lower().rstrip(";").rstrip()
-    return " limit " in f" {lowered} " or lowered.endswith(" limit")
 
 
 def create_server():

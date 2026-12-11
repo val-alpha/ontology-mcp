@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The SQL gate now rejects unknown and user-defined functions. Verified
+  end to end on a live PostgreSQL source: before the fix,
+  `run_sql("SELECT pg_read_file('/etc/passwd')")` returned the file's
+  contents when the source account had the privileges; now the gate refuses
+  it (and `pg_ls_dir`, `current_setting`, and user-defined functions) with
+  a named rejection. Standard SQL functions (SUM, COUNT, DATE_TRUNC, ...)
+  are unaffected.
+- `list_tables` no longer satisfies the grounding gate. Before the fix, one
+  `list_tables` call let `run_sql` execute against any catalog table the
+  agent never surfaced through `retrieve` or `describe_table`.
+- Database driver errors are sanitized before they reach the agent:
+  connection failures are projected as a generic unreachable-database
+  message (the raw driver text carries the server's socket, host, and port),
+  and all other messages have URLs and credential assignments stripped.
+
+### Fixed
+
+- A table surfaced through `describe_table`, `retrieve`, or `find_join_path`
+  is now queryable in `run_sql` with or without its schema prefix. Before,
+  an unqualified name was refused by the grounding gate even though the
+  agent had followed the workflow.
+- The automatic `LIMIT 100` row limit is now always applied. A `LIMIT`-like
+  word inside a string literal used to suppress the wrapper, so the whole
+  result set was fetched into memory before truncation.
+- `connect_database` now reports value-sampling failures (for example a
+  table the connecting role may not read) instead of ingesting silently
+  without samples.
+
+### Changed
+
+- `run_sql` results show the exact wrapped SQL that executed (with the
+  `LIMIT 100` subquery), not the pre-wrap text.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

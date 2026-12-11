@@ -22,16 +22,24 @@ update at least every 14 days until the issue is resolved.
   URLs** in its environment (`METADATA_DATABASE_URL`,
   `SOURCE_DATABASE_URL`). Nothing is stored in code or configuration files.
 - Access to the source database is **read-only by design**: queries are
-  parsed and checked (single read-only SELECT, no side-effect functions,
-  table and column names gated against the catalog) before execution, and
-  connections run with a statement timeout.
+  parsed and checked (single read-only SELECT, no `SELECT INTO`, only
+  standard SQL functions; unknown and user-defined functions are rejected
+  because they include PostgreSQL's file and system functions, table and
+  column names gated against the catalog) before execution, and
+  connections run with a statement timeout and a forced row limit.
+- Driver errors are **sanitized before they reach the agent**: connection
+  failures are projected as a generic unreachable-database message (the raw
+  text carries the server's socket, host, and port), and all other messages
+  have URLs and credential assignments stripped.
 - The metadata store contains only the ontology (terms, attributes,
   validated joins, metric SQL) and the source catalog; it does not copy
   business data beyond small value samples shown in the ingest summary.
 - Sample values from the source database are stored in the metadata store
-  during `connect_database`. If your source contains PII, connect a
-  read-only account limited to the tables you intend to expose, and place
-  the metadata store accordingly.
+  during `connect_database`. If the connecting role may not read a table,
+  the sampling failure is reported in the `connect_database` result instead
+  of being swallowed. If your source contains PII, connect a read-only
+  account limited to the tables you intend to expose, and place the
+  metadata store accordingly.
 
 ## Known limitations (by design, for the MVP)
 
