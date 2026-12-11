@@ -91,6 +91,26 @@ Ask phase:
 - `run_sql`: catalog-gated, read-only SQL execution
 - `check_answerable`: how much of a question the ontology covers
 
+## Agent skills
+
+The repository ships agent-facing skills that teach a connected agent the
+workflows above, the same way the tools' descriptions do, in more depth.
+Each skill is a folder with a `SKILL.md` (frontmatter: name, description,
+license, metadata) and reference files a harness can load on demand:
+
+- [`skills/ontology-mcp-setup`](skills/ontology-mcp-setup/SKILL.md):
+  install, configure, connect an MCP client, and troubleshoot startup.
+- [`skills/ontology-mcp-build`](skills/ontology-mcp-build/SKILL.md): build
+  terms, validated joins, metric SQL, and certification, with the full
+  validation rules in its references.
+- [`skills/ontology-mcp-ask`](skills/ontology-mcp-ask/SKILL.md): answer
+  questions through `check_answerable`, `retrieve`, `find_join_path`, and
+  the gated `run_sql`, with every rejection explained.
+
+Point your agent harness at these folders (or copy them into its skill
+directory) and it will know the build and ask workflows without a custom
+system prompt.
+
 ## Design
 
 - **Deterministic server**: retrieval is PostgreSQL full-text search over
