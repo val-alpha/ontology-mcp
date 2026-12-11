@@ -28,10 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The SQL gate names MySQL's file, lock, and shell helpers as forbidden
   functions: `LOAD_FILE`, `BENCHMARK`, `GET_LOCK` and its siblings, and
   `sys_exec` / `sys_eval` are rejected with a named rejection instead of the
-  generic unknown-function message. Verified on a live MariaDB source.
+  generic unknown-function message. Verified live on MariaDB and in CI
+  against MySQL 8.0.
 - MySQL's output syntax fails closed: `SELECT ... INTO OUTFILE`, `INTO
   DUMPFILE`, and `LOAD DATA INFILE` do not parse as SELECT statements, so the
-  gate refuses them before any execution. Verified live.
+  gate refuses them before any execution. Verified live on MariaDB and in CI
+  against MySQL 8.0.
 
 ## [0.1.1] - 2026-12-11
 

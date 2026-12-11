@@ -50,9 +50,11 @@ update at least every 14 days until the issue is resolved.
 
 - Source connectors in this release target PostgreSQL, MySQL, and SQLite;
   other dialects may work through the SQLAlchemy inspector but are not
-  verified. On MySQL, `SQL_TIMEOUT_SECONDS` maps to `max_execution_time`
-  (MySQL 8) or `max_statement_time` (MariaDB); on a server that accepts
-  neither, the connection works but runs without a server-side cap.
+  verified. MySQL behavior is verified in CI against a real MySQL 8.0
+  service, and live against MariaDB. On MySQL, `SQL_TIMEOUT_SECONDS` maps to
+  `max_execution_time` (MySQL 8) or `max_statement_time` (MariaDB); on a
+  server that accepts neither, the connection works but runs without a
+  server-side cap.
 - The server trusts the metadata store it starts with; protect the
   `METADATA_DATABASE_URL` accordingly. Anyone who can write to it can shape
   what the agent sees.
