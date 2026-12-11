@@ -24,6 +24,46 @@ live inside the server.
                                      └─────────────────────────────┘
 ```
 
+## Tool workflows
+
+The two phases as the agent experiences them. Tool names are MCP calls;
+diamonds are server decisions, and every refusal names its reason.
+
+```mermaid
+flowchart TB
+    subgraph build ["Build phase (once per source)"]
+        B1["connect_database"] --> B2["list_tables"]
+        B2 --> B3["describe_table"]
+        B3 --> B4["propose_term"]
+        B4 --> B5["propose_column_attribute"]
+        B4 --> B6["propose_foreign_key"]
+        B6 --> V{"join returns rows?"}
+        V -- "no" --> BR["refused: validation failed"]
+        V -- "yes" --> BS["stored with matched-row ratio"]
+        B4 --> B7["propose_sql_attribute"]
+        B7 --> G{"SQL gate passes?"}
+        G -- "no" --> BR2["refused: names the exact problem"]
+        G -- "yes" --> BS
+        BS --> B8["certify"]
+        B8 --> B9["build_status"]
+        B9 --> B10["export_ontology"]
+    end
+```
+
+```mermaid
+flowchart TB
+    subgraph ask ["Ask phase (every question)"]
+        A1["check_answerable"] --> C{"coverage >= 60%?"}
+        C -- "no" --> CL["clarify with the user, or say the data does not cover it"]
+        C -- "yes" --> A2["retrieve"]
+        A2 --> A3["find_join_path"]
+        A3 --> A4["run_sql"]
+        A4 --> G{"gates pass? (parse, catalog, grounding)"}
+        G -- "no" --> A2
+        G -- "yes" --> A5["check row count and echoed SQL, then answer"]
+    end
+```
+
 ## Metadata schema (src/ontology_mcp/db.py)
 
 Two layers, deliberately separate:
