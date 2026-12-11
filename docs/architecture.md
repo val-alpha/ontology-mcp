@@ -76,6 +76,15 @@ Two layers, deliberately separate:
    `describe_table`, or `find_join_path` in this session, then execute
    under a timeout and a row limit.
 
+This document explains the mechanisms behind the tools that carry them.
+`build_status`, `export_ontology`, and `certify` are thin: they read
+counts, dump the semantic layer as YAML, and flip the certified flag
+respectively. For the per-tool contract (parameters, refusals, stored
+evidence), see the
+[tool reference](../skills/ontology-mcp-build/references/tool-reference.md);
+for what each execution gate checks and every rejection message, see
+[gates and rejections](../skills/ontology-mcp-ask/references/gates-and-rejections.md).
+
 ## Deliberate limitations
 
 - One source database per server process (`SOURCE_DATABASE_URL`).

@@ -188,6 +188,10 @@ The short list; the full reasoning is in
 
 - [Architecture](docs/architecture.md): how the server works, the schema,
   and the gates that keep answers trustworthy.
+- [Tool reference](skills/ontology-mcp-build/references/tool-reference.md):
+  every tool's parameters, refusal conditions, and stored evidence.
+- [Gates and rejections](skills/ontology-mcp-ask/references/gates-and-rejections.md):
+  what each execution gate checks and how to read every rejection.
 - [Changelog](CHANGELOG.md): notable changes per release.
 - [Contributing](CONTRIBUTING.md): ground rules (evidence over claims),
   setup, and the pull request process.
