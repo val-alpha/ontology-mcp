@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from pydantic import Field
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 
 from ontology_mcp import ontology
@@ -31,6 +31,31 @@ def _default_source() -> source_mod.SourceRef | None:
     return _source_for(get_settings().source_database_url)
 
 
+def _mysql_engine(url: str) -> Engine:
+    if url.startswith("mysql://"):
+        url = "mysql+pymysql://" + url[len("mysql://"):]
+    engine = create_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={"charset": "utf8mb4"},
+    )
+    timeout_seconds = get_settings().sql_timeout_seconds
+
+    @event.listens_for(engine, "connect")
+    def _set_timeout(dbapi_connection, _record):
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute(f"SET SESSION max_execution_time={int(timeout_seconds * 1000)}")
+        except Exception:
+            try:
+                cursor.execute(f"SET SESSION max_statement_time={timeout_seconds}")
+            except Exception:
+                pass
+        finally:
+            cursor.close()
+    return engine
+
+
 def _source_for(url: str) -> source_mod.SourceRef:
     if url in _sources:
         return _sources[url]
@@ -42,6 +67,8 @@ def _source_for(url: str) -> source_mod.SourceRef:
         )
     elif url.startswith("sqlite"):
         engine = create_engine(url, connect_args={"check_same_thread": False})
+    elif url.startswith("mysql"):
+        engine = _mysql_engine(url)
     else:
         engine = create_engine(url, pool_pre_ping=True)
     dialect = engine.dialect.name

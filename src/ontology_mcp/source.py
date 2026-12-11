@@ -274,11 +274,18 @@ def _inspector_tables(engine: Engine, dialect: str) -> list[tuple[str | None, st
     from sqlalchemy import inspect
 
     inspector = inspect(engine)
+    default_schema = "main"
+    if dialect.startswith("mysql"):
+        with engine.connect() as conn:
+            default_schema = conn.execute(text("SELECT DATABASE()")).scalar() or ""
     out: list[tuple[str | None, str, int]] = []
     for name in inspector.get_table_names():
-        out.append(("main", name, _count_rows(engine, "main", name)))
+        out.append((default_schema, name, _count_rows(engine, default_schema, name)))
+    system_schemas = {
+        "main", "temp", "information_schema", "mysql", "performance_schema", "sys",
+    }
     for schema_name in inspector.get_schema_names():
-        if schema_name in ("main", "temp", "information_schema"):
+        if schema_name in system_schemas or schema_name == default_schema:
             continue
         for name in inspector.get_table_names(schema=schema_name):
             out.append((schema_name, name, _count_rows(engine, schema_name, name)))

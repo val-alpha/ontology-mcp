@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0]
+
+### Added
+
+- MySQL and MariaDB source support. `SOURCE_DATABASE_URL` accepts a
+  `mysql://` URL (normalized to the bundled PyMySQL driver, `mysql+pymysql://`),
+  and a plain `mysql://` URL needs no extra install. Catalog ingest, sampling,
+  join validation, and the grounding gate run against MySQL the same way they
+  run against PostgreSQL and SQLite; backtick quoting and the connected
+  database as default schema are handled. MySQL system schemas (`mysql`,
+  `performance_schema`, `information_schema`, `sys`) are never cataloged.
+- Live gate tests against a real MySQL-compatible server
+  (`tests/test_mysql_live.py`, enabled by `MYSQL_TEST_URL`), covering the full
+  build-plus-ask workflow and the SQL gate rejections listed below.
+- `SQL_TIMEOUT_SECONDS` now also applies to MySQL sources, through the
+  session variable `max_execution_time` (MySQL 8) or `max_statement_time`
+  (MariaDB).
+
+### Security
+
+- The SQL gate names MySQL's file, lock, and shell helpers as forbidden
+  functions: `LOAD_FILE`, `BENCHMARK`, `GET_LOCK` and its siblings, and
+  `sys_exec` / `sys_eval` are rejected with a named rejection instead of the
+  generic unknown-function message. Verified on a live MariaDB source.
+- MySQL's output syntax fails closed: `SELECT ... INTO OUTFILE`, `INTO
+  DUMPFILE`, and `LOAD DATA INFILE` do not parse as SELECT statements, so the
+  gate refuses them before any execution. Verified live.
+
 ## [0.1.1] - 2026-12-11
 
 ### Security

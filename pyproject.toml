@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ontology-mcp"
-version = "0.1.1"
+version = "0.2.0"
 description = "MCP server that builds and serves a business ontology over your SQL databases; your connected agent is the brain."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -22,6 +22,7 @@ dependencies = [
     "psycopg[binary]>=3.1",
     "sqlglot>=25.0",
     "pyyaml>=6.0",
+    "pymysql[rsa]>=1.1",
 ]
 
 [project.optional-dependencies]

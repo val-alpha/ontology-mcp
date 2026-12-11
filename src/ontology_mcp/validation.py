@@ -22,14 +22,25 @@ FORBIDDEN_FUNCTIONS = {
     "lo_export",
     "readfile",
     "writefile",
+    "load_file",
+    "benchmark",
+    "get_lock",
+    "release_lock",
+    "is_free_lock",
+    "is_used_lock",
+    "release_all_locks",
+    "sys_exec",
+    "sys_eval",
 }
 
 # Functions sqlglot parses as unknown (Anonymous) that are still ordinary
-# read-only scalar or JSON helpers on PostgreSQL and SQLite. Everything else
-# that sqlglot cannot map to a known function class is rejected, because
-# unknown functions include PostgreSQL's file and system functions
-# (pg_read_file, pg_ls_dir, current_setting, lo_import, dblink, pg_sleep, ...)
-# and any user-defined function on the source database.
+# read-only scalar or JSON helpers on PostgreSQL, MySQL, and SQLite.
+# Everything else that sqlglot cannot map to a known function class is
+# rejected, because unknown functions include PostgreSQL's file and system
+# functions (pg_read_file, pg_ls_dir, current_setting, lo_import, dblink,
+# pg_sleep, ...), MySQL's file, hash, and lock helpers that are not on the
+# allowlist (LOAD_FILE, BENCHMARK, GET_LOCK, sys_exec, ...), and any
+# user-defined function on the source database.
 ALLOWED_ANONYMOUS_FUNCTIONS = {
     "date_part",
     "to_date",
@@ -66,6 +77,13 @@ ALLOWED_ANONYMOUS_FUNCTIONS = {
     "iif",
     "typeof",
     "sqlite_version",
+    "inet_aton",
+    "inet_ntoa",
+    "is_ipv4",
+    "is_ipv6",
+    "bin_to_uuid",
+    "uuid_to_bin",
+    "crc32",
 }
 
 
