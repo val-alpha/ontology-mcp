@@ -17,6 +17,7 @@
 | Tool list empty | Server failed to start; check the client's MCP stderr log | Fix the startup error above, then reconnect |
 | `connect_database` says no source configured | `SOURCE_DATABASE_URL` unset | Set it, restart the server, call `connect_database` again |
 | Tool calls time out on large queries | Default 30 s `run_sql` timeout exceeded | Raise `SQL_TIMEOUT_SECONDS`, or make the query narrower with filters and LIMIT |
+| `Tool execution denied by approval callback` on every MCP call in a headless or sandboxed client | The client's approval policy only auto-approves some tools and cannot prompt a human | Set the client's approval policy to permit tool calls for automated runs (Vibe: `--auto-approve` in headless mode, or an approval policy that allows the MCP server's tools) |
 
 ## Verify after any fix
 

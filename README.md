@@ -206,6 +206,10 @@ The short list; the full reasoning is in
   disposable demo database.
 - [Architecture](docs/architecture.md): how the server works, the schema,
   and the gates that keep answers trustworthy.
+- [Real-agent verification](docs/agent-verification.md) and
+  [the Vibe CLI transcript](docs/agent-verification-vibe.md): verbatim
+  transcripts of real agents driving the build and ask workflows through
+  the shipped skills.
 - [Tool reference](skills/ontology-mcp-build/references/tool-reference.md):
   every tool's parameters, refusal conditions, and stored evidence.
 - [Gates and rejections](skills/ontology-mcp-ask/references/gates-and-rejections.md):
