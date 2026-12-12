@@ -25,11 +25,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- The SQL gate names MySQL's file, lock, and shell helpers as forbidden
-  functions: `LOAD_FILE`, `BENCHMARK`, `GET_LOCK` and its siblings, and
-  `sys_exec` / `sys_eval` are rejected with a named rejection instead of the
-  generic unknown-function message. Verified live on MariaDB and in CI
-  against MySQL 8.0.
+- The SQL gate now rejects MySQL's file, lock, and shell helpers with a named
+  rejection: `LOAD_FILE`, `BENCHMARK`, `GET_LOCK` and its siblings, and
+  `sys_exec` / `sys_eval` get their own message instead of the generic
+  unknown-function one. Verified live on MariaDB and in CI against MySQL 8.0.
+- Locking clauses are no longer executable through `run_sql`: `FOR UPDATE`,
+  `FOR SHARE`, and `LOCK IN SHARE MODE` are rejected by the read-only gate,
+  including inside subqueries. Before the fix, a security-audit probe executed
+  them against a live MariaDB source, acquiring row locks through the
+  read-only tool surface.
+- `connect_database` now reports source-connection failures as a sanitized
+  message instead of raising the raw driver error to the agent. Before the
+  fix, a wrong password surfaced the driver text with the database user and
+  host (`Access denied for user 'user'@'host'`). MySQL failure modes
+  (`1045` auth, `2003` connect, `2006` gone-away) now project to the generic
+  unreachable-database message, same as PostgreSQL.
 - MySQL's output syntax fails closed: `SELECT ... INTO OUTFILE`, `INTO
   DUMPFILE`, and `LOAD DATA INFILE` do not parse as SELECT statements, so the
   gate refuses them before any execution. Verified live on MariaDB and in CI

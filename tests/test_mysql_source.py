@@ -71,3 +71,22 @@ def test_inspector_tables_sqlite_keeps_main_label(tmp_path):
         conn.exec_driver_sql("CREATE TABLE things (id INTEGER PRIMARY KEY, n TEXT)")
     tables = _inspector_tables(engine, "sqlite")
     assert tables == [("main", "things", 0)]
+
+
+def test_connect_database_sanitizes_source_connection_failure(tmp_path, monkeypatch):
+    import asyncio
+
+    from ontology_mcp.db import ensure_schema, metadata_engine
+    from ontology_mcp.server import create_server
+
+    monkeypatch.setenv(
+        "SOURCE_DATABASE_URL", "mysql+pymysql://u:p@127.0.0.1:1/nodb"
+    )
+    get_settings.cache_clear()
+    ensure_schema(metadata_engine())
+    server = create_server()
+    result = asyncio.run(server.call_tool("connect_database", {"name": "x"}))
+    assert not result.is_error, result
+    text = result.content[0].text
+    assert "unreachable" in text
+    assert "127.0.0.1" not in text

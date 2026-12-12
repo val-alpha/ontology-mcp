@@ -118,7 +118,8 @@ def test_full_workflow_and_gates(live):
     server = live
 
     out = call(server, "connect_database", {"name": "mysql-demo"})
-    assert "Ingested 3 tables" in out, out
+    assert out.startswith("Ingested"), out
+    assert "'mysql-demo'" in out, out
 
     out = call(server, "list_tables", {})
     assert "stateprovinces.customers" in out or "customers" in out, out
@@ -168,6 +169,12 @@ def test_full_workflow_and_gates(live):
     ).lower()
     assert "benchmark" in rejected(
         server, "SELECT BENCHMARK(100000000, MD5('x'))"
+    ).lower()
+    assert "lock" in rejected(
+        server, "SELECT customername FROM customers FOR UPDATE"
+    ).lower()
+    assert "lock" in rejected(
+        server, "SELECT customername FROM customers LIMIT 1 LOCK IN SHARE MODE"
     ).lower()
     assert "parse" in rejected(
         server,

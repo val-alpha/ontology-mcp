@@ -27,6 +27,11 @@ _CONNECTION_ERROR_MARKERS = (
     "server closed the connection",
     "terminating connection",
     "ssl connection has been closed",
+    "can't connect to mysql server",
+    "can't connect to local mysql server",
+    "lost connection to mysql server",
+    "mysql server has gone away",
+    "access denied for user",
 )
 
 _URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s\"']+")
